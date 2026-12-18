@@ -1,0 +1,2343 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>PARKOUR</title>
+<style>
+  :root { --bg-deep:#1e0505; --gold:#ffd84a; --text:#fff6e0; }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { width:100%; height:100%; overflow:hidden; background:var(--bg-deep); touch-action:none; user-select:none; -webkit-user-select:none; font-family:'Courier New', ui-monospace, Menlo, monospace; }
+  #game { display:block; width:100vw; height:100vh; image-rendering:pixelated; image-rendering:crisp-edges; background:var(--bg-deep); }
+  #hud { position:fixed; top:0; left:0; right:0; padding: calc(env(safe-area-inset-top) + 8px) 14px 8px 14px; display:flex; justify-content:space-between; align-items:center; color: var(--text); font-size:13px; font-weight:700; letter-spacing:1px; text-shadow:2px 2px 0 #000; pointer-events:none; z-index:10; }
+  #top-buttons { position:fixed; top:calc(env(safe-area-inset-top) + 42px); right:12px; display:flex; gap:8px; z-index:15; }
+  .stone-btn { width:54px; height:54px; background:#8a3a14; border:3px solid #4a1a06; border-radius:8px; color:#ffe8b0; font-family:inherit; font-size:11px; font-weight:700; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; cursor:pointer; pointer-events:auto; touch-action:manipulation; box-shadow:0 4px 0 #2e0e02; transition:transform .06s; }
+  .stone-btn:active { transform:translateY(3px); box-shadow:0 1px 0 #2e0e02; }
+  .stone-btn .icon { font-size:18px; line-height:1; }
+  .stone-btn .lbl { font-size:9px; line-height:1; letter-spacing:.5px; }
+  .stone-btn.hidden { display:none; }
+
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; background: radial-gradient(circle at 50% 35%, #3d0d0d 0%, #1b0404 75%); color: var(--text); text-align:center; z-index:20; padding:16px; overflow:hidden; }
+  #overlay.hidden { display:none; }
+  #overlay::before { content:''; position:absolute; inset:0; background-image: linear-gradient(rgba(255,216,74,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255,216,74,0.03) 1px, transparent 1px); background-size:32px 32px; pointer-events:none; }
+  .menu-wrap { position:relative; width:min(920px, 94vw); max-height:94vh; display:flex; flex-direction:column; align-items:center; gap:clamp(8px, 1.8vh, 16px); z-index:1; }
+  .game-logo { display:flex; flex-direction:column; align-items:center; gap:2px; }
+  .game-logo h1 { font-size:clamp(28px, 5.5vw, 56px); letter-spacing:6px; color: var(--gold); text-shadow: 0 4px 0 #7a1a0a, 0 8px 0 #3a0800, 0 0 24px rgba(255,216,74,0.35); line-height:1; }
+  .game-logo .subtitle { font-size:clamp(10px, 1.6vw, 13px); letter-spacing:4px; color:#d89a6a; text-transform:uppercase; }
+  .menu-section { width:100%; background: rgba(20,5,5,0.72); border:2px solid rgba(255,216,74,0.22); border-radius:10px; padding: clamp(8px, 1.5vh, 14px) clamp(10px, 2vw, 18px); display:flex; flex-direction:column; gap:clamp(6px, 1vh, 10px); }
+  .menu-section-title { font-size: clamp(10px, 1.5vw, 12px); letter-spacing:3px; color:#e0a860; text-align:left; display:flex; align-items:center; gap:8px; }
+  .menu-section-title::after { content:''; flex:1; height:2px; background:linear-gradient(90deg, rgba(224,168,96,0.4), transparent); }
+  .worlds-grid { display:grid; grid-template-columns: repeat(5, 1fr); gap: clamp(6px, 1vw, 10px); }
+  .world-card { position:relative; padding: clamp(8px, 1.4vh, 12px) 6px; border:none; border-radius:8px; cursor:pointer; font-family:inherit; display:flex; flex-direction:column; align-items:center; gap:4px; color:#1a0a04; font-weight:700; box-shadow:0 4px 0 rgba(0,0,0,0.45); transition: transform .08s, filter .15s; pointer-events:auto; touch-action:manipulation; }
+  .world-card:hover { filter:brightness(1.08); }
+  .world-card:active { transform:translateY(3px); box-shadow:0 1px 0 rgba(0,0,0,0.45); }
+  .world-card .wnum { font-size: clamp(14px, 2.2vw, 20px); line-height:1; }
+  .world-card .wname { font-size: clamp(8px, 1.1vw, 10px); letter-spacing:1px; text-transform:uppercase; opacity:.85; }
+  .w1 { background:linear-gradient(180deg,#ffe15a 0%,#d9a64e 100%); }
+  .w2 { background:linear-gradient(180deg,#ffaa55 0%,#e88030 100%); }
+  .w3 { background:linear-gradient(180deg,#c98bff 0%,#8a3aaa 100%); color:#fff; }
+  .w4 { background:linear-gradient(180deg,#ff7a5a 0%,#c44420 100%); color:#fff; }
+  .w5 { background:linear-gradient(180deg,#b82020 0%,#5a0a0a 100%); color:#fff; }
+  .endless-grid { display:grid; grid-template-columns: repeat(5, 1fr); gap: clamp(6px, 1vw, 10px); }
+  .endless-card { padding: clamp(7px, 1.2vh, 10px) 4px; border-radius:7px; background:#241010; border:2px solid #553322; color:#e8d8c0; font-family:inherit; font-size: clamp(9px, 1.3vw, 12px); font-weight:700; letter-spacing:.5px; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:3px; transition: transform .08s, border-color .15s, background .15s; pointer-events:auto; touch-action:manipulation; }
+  .endless-card .dot { width:8px; height:8px; border-radius:50%; margin-bottom:1px; }
+  .endless-card:hover { background:#331818; }
+  .endless-card:active { transform:translateY(2px); }
+  .endless-card.e-easy   { border-color:#ffe15a; } .e-easy .dot   { background:#ffe15a; }
+  .endless-card.e-mid    { border-color:#ffaa55; } .e-mid .dot    { background:#ffaa55; }
+  .endless-card.e-hard   { border-color:#b37be0; } .e-hard .dot   { background:#b37be0; }
+  .endless-card.e-vhard  { border-color:#e85a3a; } .e-vhard .dot  { background:#e85a3a; }
+  .endless-card.e-impos  { border-color:#ff3030; } .e-impos .dot  { background:#ff3030; }
+  .extras-row { display:grid; grid-template-columns: repeat(4, 1fr); gap: clamp(6px, 1vw, 10px); }
+  .extras-btn { padding: clamp(9px, 1.3vh, 12px) 8px; border-radius:8px; background:#241010; border:2px solid #553322; color:#e8d8c0; font-family:inherit; font-weight:700; font-size: clamp(10px, 1.5vw, 13px); letter-spacing:1.5px; cursor:pointer; transition: transform .08s, background .15s; pointer-events:auto; touch-action:manipulation; }
+  .extras-btn:hover { background:#331818; }
+  .extras-btn:active { transform:translateY(2px); }
+  .extras-lan { border-color:#5ad8ff; color:#d0f4ff; background:linear-gradient(180deg,#1e4e6e 0%,#12324a 100%); }
+  .extras-custom { border-color:#c88bff; color:#e8d0ff; background:linear-gradient(180deg,#4a2a6e 0%,#2a1048 100%); }
+
+  #action-btn { margin-top:6px; padding:12px 30px; background: var(--gold); color:#1a1408; border:none; font-family:inherit; font-size:clamp(13px, 3vw, 17px); font-weight:700; letter-spacing:2px; cursor:pointer; border-radius:8px; box-shadow:0 4px 0 #8a6a10; pointer-events:auto; touch-action:manipulation; }
+  #action-btn:active { transform:translateY(3px); box-shadow:0 1px 0 #8a6a10; }
+
+  #touch-controls { position:fixed; inset:0; pointer-events:none; z-index:5; }
+  #touch-controls.hidden { display:none; }
+  .touch-btn { position:fixed; bottom:calc(env(safe-area-inset-bottom) + 16px); width:80px; height:80px; border-radius:50%; background:rgba(0,0,0,0.35); border:3px solid rgba(255,255,255,0.5); color:#fff; font-size:28px; font-weight:700; display:flex; align-items:center; justify-content:center; pointer-events:auto; touch-action:none; }
+  .touch-btn:active { background:rgba(255,255,255,0.3); }
+  #btn-left  { left:16px; }
+  #btn-right { left:108px; }
+  #btn-jump  { right:16px; width:92px; height:92px; font-size:24px; }
+  @media (hover: hover) and (pointer: fine) { #touch-controls { display:none; } }
+
+  #lan-panel { position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(8,16,24,0.92); z-index:30; }
+  #lan-panel.show { display:flex; }
+  #lan-panel .box { background:#102a3e; border:3px solid #5ad8ff; padding:22px; border-radius:12px; color:#fff; width:min(400px, 90vw); text-align:center; box-shadow:0 8px 0 #06131e; }
+  #lan-panel .box h2 { color:#8affff; margin-bottom:10px; letter-spacing:2px; }
+  #lan-panel .box p { font-size:12px; margin-bottom:12px; color:#b8d8e8; line-height:1.5; }
+  #lan-panel .box input { width:100%; padding:10px; font-family:inherit; font-size:14px; border:2px solid #5ad8ff; background:#081824; color:#fff; border-radius:6px; margin-bottom:12px; text-align:center; letter-spacing:2px; }
+  #lan-panel .box button { padding:10px 18px; margin:4px; font-family:inherit; font-weight:700; border:none; border-radius:6px; cursor:pointer; font-size:13px; }
+  #lan-panel .box .ok { background:#5ad8ff; color:#06131e; }
+  #lan-panel .box .close { background:#333c44; color:#fff; }
+  #lan-status { font-size:12px; margin-top:10px; color:#ffe15a; }
+
+  #new-mech-banner { position:fixed; top:50%; left:50%; transform:translate(-50%, -50%) scale(0.5); color:#ffd84a; font-size:clamp(20px, 5vw, 42px); font-weight:900; letter-spacing:4px; text-shadow:3px 3px 0 #000, 0 0 24px #ff0; pointer-events:none; z-index:22; opacity:0; transition:opacity .3s, transform .4s cubic-bezier(0.4,0,0.2,1); white-space:nowrap; text-align:center; }
+  #new-mech-banner.show { opacity:1; transform:translate(-50%, -50%) scale(1); }
+
+  #death-screen { position:fixed; inset:0; z-index:24; display:flex; align-items:center; justify-content:center; background: radial-gradient(circle at 50% 40%, rgba(60,8,8,0.78) 0%, rgba(0,0,0,0.92) 80%); backdrop-filter: blur(5px) brightness(0.65); -webkit-backdrop-filter: blur(5px) brightness(0.65); animation: deathFadeIn 0.35s ease-out; }
+  #death-screen.hidden { display:none; }
+  @keyframes deathFadeIn { from { opacity:0; } to { opacity:1; } }
+  .death-content { text-align:center; color:#fff; padding:20px; animation: deathPopIn 0.5s cubic-bezier(0.4, 0, 0.2, 1); }
+  @keyframes deathPopIn { 0% { transform: scale(0.6) rotate(-4deg); opacity:0; } 60% { transform: scale(1.06) rotate(1deg); opacity:1; } 100% { transform: scale(1) rotate(0); opacity:1; } }
+  .death-title { font-size: clamp(46px, 12vw, 110px); font-weight: 900; letter-spacing: 10px; color: #ff3030; text-shadow: 0 0 20px #ff0000, 0 0 50px #ff0000, 0 0 90px #aa0000, 4px 4px 0 #1a0000; line-height:1; animation: deathShake 0.6s cubic-bezier(0.36, 0.07, 0.19, 0.97); margin-bottom: 12px; }
+  .death-title.win { color: #ffd84a !important; text-shadow: 0 0 20px #ffd84a, 0 0 50px #ffaa22, 0 0 90px #aa6600, 4px 4px 0 #1a0a00 !important; }
+  @keyframes deathShake { 0%, 100% { transform: translate(0, 0); } 10%, 30%, 50%, 70% { transform: translate(-6px, 2px); } 20%, 40%, 60%, 80% { transform: translate(6px, -2px); } 90% { transform: translate(-2px, 1px); } }
+  .death-subtitle { font-size: clamp(13px, 2vw, 18px); color: #d8b8a8; letter-spacing: 3px; margin-bottom: 8px; text-transform: uppercase; }
+  .death-stats { font-size: clamp(11px, 1.6vw, 15px); color: #ffaa66; letter-spacing: 1.5px; margin-bottom: 28px; }
+  .death-stats b { color: #fff; }
+  .death-actions { display: flex; gap: 14px; justify-content: center; flex-wrap:wrap; }
+  .death-btn { padding: 14px 34px; font-family: inherit; font-weight: 700; font-size: clamp(14px, 2vw, 18px); letter-spacing: 3px; border: none; border-radius: 8px; cursor: pointer; transition: transform .1s, filter .15s; pointer-events: auto; touch-action: manipulation; }
+  .death-btn:hover { filter: brightness(1.1); }
+  .death-btn:active { transform: translateY(3px); }
+  #death-retry { background: linear-gradient(180deg, #ffd84a 0%, #d8a020 100%); color: #1a1408; box-shadow: 0 5px 0 #8a6a10; }
+  #death-retry:active { box-shadow: 0 2px 0 #8a6a10; }
+  #death-menu { background: linear-gradient(180deg, #8a3a14 0%, #5a1e0c 100%); color: #ffe8b0; box-shadow: 0 5px 0 #2e0e02; }
+  #death-menu:active { box-shadow: 0 2px 0 #2e0e02; }
+
+  #ach-toast { position: fixed; top: calc(env(safe-area-inset-top) + 16px); left: 50%; transform: translateX(-50%) translateY(-120px); background: linear-gradient(135deg, #2a1a4a 0%, #4a2a7a 100%); border: 2px solid #ffd84a; border-radius: 12px; padding: 12px 20px; display: flex; align-items: center; gap: 12px; color: #fff; z-index: 26; box-shadow: 0 8px 28px rgba(0,0,0,0.55), 0 0 18px rgba(255,216,74,0.4); opacity: 0; transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1); pointer-events: none; max-width: 90vw; }
+  #ach-toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+  #ach-toast .ach-icon { font-size: 30px; flex-shrink: 0; animation: achPulse 1s ease-in-out infinite; }
+  @keyframes achPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.15); } }
+  #ach-toast .ach-body { text-align: left; }
+  #ach-toast .ach-name { font-size: 13px; font-weight: 900; color: #ffd84a; letter-spacing: 2px; margin-bottom: 2px; }
+  #ach-toast .ach-desc { font-size: 11px; color: #d8c8f0; letter-spacing: .5px; }
+
+  .panel { position: fixed; inset: 0; z-index: 28; display: flex; align-items: center; justify-content: center; background: rgba(8, 4, 4, 0.94); backdrop-filter: blur(4px); padding: 16px; }
+  .panel.hidden { display: none; }
+  .panel-content { background: linear-gradient(180deg, #2a1010 0%, #1a0808 100%); border: 3px solid #8a5a2a; border-radius: 14px; width: min(760px, 94vw); max-height: 92vh; display: flex; flex-direction: column; box-shadow: 0 12px 40px rgba(0,0,0,0.6); overflow: hidden; }
+  .panel-wide { width: min(900px, 96vw); }
+  .panel-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; background: linear-gradient(180deg, #3a1a0a 0%, #2a1008 100%); border-bottom: 2px solid #8a5a2a; }
+  .panel-header h2 { color: #ffd84a; font-size: clamp(16px, 3vw, 22px); letter-spacing: 4px; text-shadow: 2px 2px 0 #000; }
+  .panel-close { width: 38px; height: 38px; background: #8a3a14; color: #ffe8b0; border: 2px solid #4a1a06; border-radius: 8px; font-family: inherit; font-size: 18px; font-weight: 700; cursor: pointer; pointer-events: auto; touch-action: manipulation; }
+  .panel-close:active { transform: translateY(2px); }
+  .panel-body { padding: 16px 20px 20px; overflow-y: auto; color: #d8c8b0; }
+
+  .ach-list { display: flex; flex-direction: column; gap: 8px; }
+  .ach-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: #241010; border-radius: 8px; border-left: 4px solid #553322; }
+  .ach-row.unlocked { border-left-color: #ffd84a; background: #2e1a1a; }
+  .ach-row.locked { opacity: 0.55; }
+  .ach-row .ach-icon { font-size: 28px; width: 40px; text-align: center; flex-shrink: 0; }
+  .ach-row .ach-name { font-weight: 700; color: #fff; font-size: 13px; letter-spacing: 1px; margin-bottom: 2px; }
+  .ach-row.unlocked .ach-name { color: #ffd84a; }
+  .ach-row .ach-desc { font-size: 11px; color: #b0a090; }
+  .ach-progress { padding: 10px 12px; background: #1a0808; border-radius: 8px; font-size: 12px; color: #ffaa66; letter-spacing: 1px; text-align: center; margin-bottom: 12px; }
+
+  .shop-empty-msg { text-align: center; font-size: 13px; color: #b0a090; line-height: 1.6; padding: 20px 0 8px; letter-spacing: 1px; }
+  .shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; margin-top: 16px; }
+  .shop-item { background: #241010; border: 2px solid #553322; border-radius: 10px; padding: 12px; text-align: center; }
+  .shop-item.locked { opacity: 0.55; }
+  .shop-preview { width: 100%; aspect-ratio: 1; background: radial-gradient(circle at 50% 40%, #2a1010 0%, #120505 100%); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #6a4a2a; font-size: 40px; font-weight: 900; margin-bottom: 8px; border: 1px dashed #553322; }
+  .shop-name { color: #d8c8b0; font-size: 12px; font-weight: 700; letter-spacing: 1px; margin-bottom: 4px; }
+  .shop-price { color: #8a5a2a; font-size: 10px; letter-spacing: 1.5px; font-weight: 700; }
+
+  /* Custom */
+  .custom-actions { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap:wrap; }
+  .editor-action-btn { padding: 10px 16px; border-radius: 6px; font-family: inherit; font-weight: 700; font-size: 12px; letter-spacing: 1.5px; cursor: pointer; border: none; pointer-events: auto; touch-action: manipulation; box-shadow: 0 3px 0 rgba(0,0,0,0.4); transition: transform .06s; }
+  .editor-action-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,0.4); }
+  .editor-action-btn.save { background: linear-gradient(180deg, #ffd84a 0%, #d8a020 100%); color: #1a1408; }
+  .editor-action-btn.test { background: linear-gradient(180deg, #7ad87a 0%, #4aa84a 100%); color: #0a2a0a; }
+  .editor-action-btn.export { background: linear-gradient(180deg, #6ad8ff 0%, #3a98c8 100%); color: #062030; }
+  .editor-action-btn.clear { background: linear-gradient(180deg, #c45040 0%, #8a2a1a 100%); color: #fff; }
+  .editor-action-btn.close { background: #3a2010; color: #ffe8b0; }
+
+  .custom-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #241010; border-radius: 8px; margin-bottom: 8px; border-left: 4px solid #8a5a2a; }
+  .custom-row-name { flex: 1; color: #fff; font-weight: 700; font-size: 13px; letter-spacing: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .custom-row-meta { color: #8a7a6a; font-size: 10px; letter-spacing: 1px; }
+  .custom-row-actions { display: flex; gap: 6px; }
+  .cr-btn { width: 34px; height: 34px; border-radius: 6px; border: none; background: #3a2010; color: #ffe8b0; font-size: 14px; cursor: pointer; pointer-events: auto; touch-action: manipulation; }
+  .cr-btn:hover { background: #4a2a18; }
+  .cr-btn.play { background: #2a5a2a; }
+  .cr-btn.play:hover { background: #3a7a3a; }
+  .cr-btn.delete { background: #5a2a2a; }
+  .cr-btn.delete:hover { background: #7a3a3a; }
+  .empty-msg { text-align: center; color: #8a7a6a; padding: 30px 10px; font-size: 12px; letter-spacing: 1.5px; line-height: 1.7; }
+
+  /* Editor */
+  #editor-bar { position: fixed; top: calc(env(safe-area-inset-top) + 8px); left: 0; right: 0; padding: 0 12px; display: flex; flex-direction: column; gap: 6px; z-index: 18; pointer-events: none; }
+  #editor-bar.hidden { display: none; }
+  #editor-bar .row { display: flex; gap: 6px; justify-content: center; pointer-events: auto; flex-wrap: wrap; align-items:center; }
+  #editor-name { padding: 8px 12px; font-family: inherit; font-size: 13px; font-weight: 700; letter-spacing: 1px; border: 2px solid #8a5a2a; background: #241010; color: #ffd84a; border-radius: 6px; pointer-events: auto; touch-action: manipulation; max-width: 240px; text-align:center; }
+  #editor-name::placeholder { color: #8a6a4a; }
+  .tool-btn { padding: 6px 10px; border-radius: 6px; background: #241010; border: 2px solid #553322; color: #d8c8b0; font-family: inherit; font-weight: 700; font-size: 10px; letter-spacing: 1px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: auto; touch-action: manipulation; }
+  .tool-btn .ti { font-size: 16px; line-height: 1; }
+  .tool-btn .tl { font-size: 9px; line-height: 1; }
+  .tool-btn.active { border-color: #ffd84a; background: #4a2a10; color: #ffd84a; }
+  #editor-hint { text-align: center; color: #ffd84a; font-size: 11px; letter-spacing: 1px; text-shadow: 1px 1px 0 #000; padding: 4px 10px; background: rgba(0,0,0,0.6); border-radius: 20px; align-self: center; pointer-events: none; }
+
+  #editor-bottom { position: fixed; bottom: calc(env(safe-area-inset-bottom) + 12px); left: 0; right: 0; padding: 0 12px; display: flex; gap: 8px; justify-content: center; z-index: 18; pointer-events: none; flex-wrap: wrap; }
+  #editor-bottom.hidden { display: none; }
+  #editor-bottom .editor-action-btn { pointer-events: auto; }
+
+  .export-info { font-size: 12px; color: #b0a090; line-height: 1.5; margin-bottom: 8px; letter-spacing: .5px; }
+  .export-actions { display: flex; gap: 10px; justify-content: center; margin-top: 10px; flex-wrap: wrap; }
+  #export-code, #export-url, #import-code { width: 100%; padding: 10px; font-family: 'Courier New', monospace; font-size: 11px; letter-spacing: 1px; border: 2px solid #8a5a2a; background: #1a0808; color: #ffd84a; border-radius: 6px; resize: vertical; margin-bottom: 10px; }
+  #import-status { text-align: center; font-size: 12px; color: #ffd84a; margin-top: 10px; min-height: 18px; letter-spacing: 1px; }
+
+  @media (max-height: 500px) {
+    .menu-wrap { gap:6px; }
+    .game-logo h1 { font-size:clamp(22px, 4.5vw, 38px); }
+    .menu-section { padding:6px 10px; gap:6px; }
+    .world-card { padding:6px 4px; }
+    .endless-card { padding:6px 4px; }
+    .extras-btn { padding:7px 6px; }
+    .death-title { font-size: clamp(36px, 9vw, 70px); }
+    .tool-btn { padding: 4px 8px; font-size: 9px; }
+    .tool-btn .ti { font-size: 14px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+  <span id="hud-level">PARKOUR</span>
+  <span id="hud-diff"></span>
+</div>
+
+<div id="top-buttons">
+  <button class="stone-btn hidden" id="btn-menu-top"><span class="icon">☰</span><span class="lbl">MENÜ</span></button>
+  <button class="stone-btn hidden" id="btn-hub-top"><span class="icon">🗺</span><span class="lbl">KARTE</span></button>
+  <button class="stone-btn hidden" id="btn-restart-top"><span class="icon">↻</span><span class="lbl">NEU</span></button>
+</div>
+
+<div id="new-mech-banner"></div>
+
+<div id="ach-toast">
+  <div class="ach-icon">🏆</div>
+  <div class="ach-body">
+    <div class="ach-name">Erfolg!</div>
+    <div class="ach-desc">Beschreibung</div>
+  </div>
+</div>
+
+<div id="death-screen" class="hidden">
+  <div class="death-content">
+    <div class="death-title" id="death-title">YOU DIED</div>
+    <div class="death-subtitle" id="death-subtitle">Welt 1 · Tür 1 · Stage 1</div>
+    <div class="death-stats" id="death-stats">Versuche: <b>0</b></div>
+    <div class="death-actions">
+      <button class="death-btn" id="death-retry">NOCHMAL</button>
+      <button class="death-btn" id="death-menu">MENÜ</button>
+    </div>
+  </div>
+</div>
+
+<div id="overlay">
+  <div class="menu-wrap">
+    <div class="game-logo">
+      <h1>PARKOUR</h1>
+      <div class="subtitle">Retro Precision Platformer</div>
+    </div>
+    <div class="menu-section">
+      <div class="menu-section-title">KAMPAGNE · 5 WELTEN · 16 TÜREN · BOSS</div>
+      <div class="worlds-grid" id="menu-buttons">
+        <button class="world-card w1" data-mode="world" data-world="0"><span class="wnum">WELT 1</span><span class="wname">Sandgelb</span></button>
+        <button class="world-card w2" data-mode="world" data-world="1"><span class="wnum">WELT 2</span><span class="wname">Orange</span></button>
+        <button class="world-card w3" data-mode="world" data-world="2"><span class="wnum">WELT 3</span><span class="wname">Lila</span></button>
+        <button class="world-card w4" data-mode="world" data-world="3"><span class="wnum">WELT 4</span><span class="wname">Rot</span></button>
+        <button class="world-card w5" data-mode="world" data-world="4"><span class="wnum">WELT 5</span><span class="wname">Dunkelrot</span></button>
+      </div>
+    </div>
+    <div class="menu-section">
+      <div class="menu-section-title">ENDLOS-MODUS · WIRD IMMER SCHWERER</div>
+      <div class="endless-grid">
+        <button class="endless-card e-easy" data-mode="endless" data-diff="easy"><span class="dot"></span>LEICHT</button>
+        <button class="endless-card e-mid" data-mode="endless" data-diff="mid"><span class="dot"></span>MITTEL</button>
+        <button class="endless-card e-hard" data-mode="endless" data-diff="hard"><span class="dot"></span>SCHWER</button>
+        <button class="endless-card e-vhard" data-mode="endless" data-diff="vhard"><span class="dot"></span>SEHR SCHWER</button>
+        <button class="endless-card e-impos" data-mode="endless" data-diff="impos"><span class="dot"></span>UNMÖGLICH</button>
+      </div>
+    </div>
+    <div class="menu-section">
+      <div class="menu-section-title">EXTRAS</div>
+      <div class="extras-row">
+        <button class="extras-btn" id="btn-ach">🏆 ERFOLGE</button>
+        <button class="extras-btn" id="btn-shop">🛍️ SHOP</button>
+        <button class="extras-btn extras-lan" data-mode="lan">🎮 LAN</button>
+        <button class="extras-btn extras-custom" id="btn-custom">🛠️ CUSTOM</button>
+      </div>
+    </div>
+    <button id="action-btn" style="display:none;"></button>
+  </div>
+</div>
+
+<!-- Achievements Panel -->
+<div id="ach-panel" class="panel hidden">
+  <div class="panel-content">
+    <div class="panel-header">
+      <h2>🏆 ERFOLGE</h2>
+      <button class="panel-close" id="ach-close">✕</button>
+    </div>
+    <div class="panel-body">
+      <div class="ach-progress" id="ach-progress">0 / 0 freigeschaltet</div>
+      <div class="ach-list" id="ach-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Shop Panel -->
+<div id="shop-panel" class="panel hidden">
+  <div class="panel-content">
+    <div class="panel-header">
+      <h2>🛍️ SKINS-SHOP</h2>
+      <button class="panel-close" id="shop-close">✕</button>
+    </div>
+    <div class="panel-body">
+      <div class="shop-empty-msg">Der Shop ist noch leer!<br>Bald kannst du hier coole Skins für deinen Charakter kaufen.</div>
+      <div class="shop-grid">
+        <div class="shop-item locked"><div class="shop-preview">?</div><div class="shop-name">???</div><div class="shop-price">COMING SOON</div></div>
+        <div class="shop-item locked"><div class="shop-preview">?</div><div class="shop-name">???</div><div class="shop-price">COMING SOON</div></div>
+        <div class="shop-item locked"><div class="shop-preview">?</div><div class="shop-name">???</div><div class="shop-price">COMING SOON</div></div>
+        <div class="shop-item locked"><div class="shop-preview">?</div><div class="shop-name">???</div><div class="shop-price">COMING SOON</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Custom Panel -->
+<div id="custom-panel" class="panel hidden">
+  <div class="panel-content">
+    <div class="panel-header">
+      <h2>🛠️ CUSTOM LEVEL</h2>
+      <button class="panel-close" id="custom-close">✕</button>
+    </div>
+    <div class="panel-body">
+      <div class="custom-actions">
+        <button class="editor-action-btn save" id="custom-new">➕ NEUES LEVEL ERSTELLEN</button>
+        <button class="editor-action-btn export" id="custom-import-btn">📥 CODE IMPORTIEREN</button>
+      </div>
+      <div id="custom-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Import Panel -->
+<div id="import-panel" class="panel hidden">
+  <div class="panel-content">
+    <div class="panel-header">
+      <h2>📥 CODE IMPORTIEREN</h2>
+      <button class="panel-close" id="import-close">✕</button>
+    </div>
+    <div class="panel-body">
+      <p class="export-info">Füge einen Level-Code ein, den du von einem Freund erhalten hast:</p>
+      <textarea id="import-code" rows="6" placeholder="PKR1_..."></textarea>
+      <div class="export-actions">
+        <button class="editor-action-btn save" id="import-confirm">📥 IMPORTIEREN</button>
+      </div>
+      <div id="import-status"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Export Panel -->
+<div id="export-panel" class="panel hidden">
+  <div class="panel-content">
+    <div class="panel-header">
+      <h2>📤 LEVEL TEILEN</h2>
+      <button class="panel-close" id="export-close">✕</button>
+    </div>
+    <div class="panel-body">
+      <p class="export-info">📋 <b>CODE</b> – Kopiere diesen Code und schicke ihn per WhatsApp, Discord, etc.:</p>
+      <textarea id="export-code" rows="4" readonly></textarea>
+      <p class="export-info" style="margin-top:12px">🔗 <b>URL</b> – Teile diesen Link. Wer ihn öffnet, hat das Level sofort (funktioniert nur, wenn dein Spiel online erreichbar ist):</p>
+      <textarea id="export-url" rows="3" readonly></textarea>
+      <div class="export-actions">
+        <button class="editor-action-btn save" id="export-copy-code">📋 CODE KOPIEREN</button>
+        <button class="editor-action-btn export" id="export-copy-url">📋 URL KOPIEREN</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Editor UI Overlay -->
+<div id="editor-bar" class="hidden">
+  <div class="row">
+    <input id="editor-name" placeholder="Level-Name..." maxlength="30" />
+  </div>
+  <div class="row">
+    <button class="tool-btn active" data-tool="platform"><span class="ti">🧱</span><span class="tl">BLOCK</span></button>
+    <button class="tool-btn" data-tool="spike"><span class="ti">⚔</span><span class="tl">STACHEL</span></button>
+    <button class="tool-btn" data-tool="saw"><span class="ti">⚙</span><span class="tl">SÄGE</span></button>
+    <button class="tool-btn" data-tool="player"><span class="ti">👤</span><span class="tl">START</span></button>
+    <button class="tool-btn" data-tool="portal"><span class="ti">🌀</span><span class="tl">PORTAL</span></button>
+    <button class="tool-btn" data-tool="erase"><span class="ti">🗑</span><span class="tl">LÖSCHEN</span></button>
+  </div>
+  <div id="editor-hint">Klicke & ziehe, um einen Block zu zeichnen</div>
+</div>
+
+<div id="editor-bottom" class="hidden">
+  <button class="editor-action-btn close" id="editor-back">← ZURÜCK</button>
+  <button class="editor-action-btn clear" id="editor-clear">🗑 LEEREN</button>
+  <button class="editor-action-btn export" id="editor-export">📤 EXPORT</button>
+  <button class="editor-action-btn test" id="editor-test">▶ TESTEN</button>
+  <button class="editor-action-btn save" id="editor-save">💾 SPEICHERN</button>
+</div>
+
+<!-- LAN Panel -->
+<div id="lan-panel">
+  <div class="box">
+    <h2>LAN-SPIEL</h2>
+    <p>Zwei Geräte im gleichen WLAN. Einer klickt „Host starten", der andere gibt den Code ein.</p>
+    <input id="lan-code" placeholder="Raum-Code (z. B. 1234)" maxlength="6" />
+    <button class="ok" id="lan-host">Host starten</button>
+    <button class="ok" id="lan-join">Beitreten</button>
+    <button class="close" id="lan-close">Schließen</button>
+    <div id="lan-status">Status: bereit</div>
+  </div>
+</div>
+
+<div id="touch-controls">
+  <div id="btn-left"  class="touch-btn">◀</div>
+  <div id="btn-right" class="touch-btn">▶</div>
+  <div id="btn-jump"  class="touch-btn">▲</div>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+// ============================================================
+// DOM
+// ============================================================
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const overlay = document.getElementById('overlay');
+const hudLevel = document.getElementById('hud-level');
+const hudDiff = document.getElementById('hud-diff');
+const actionBtn = document.getElementById('action-btn');
+const newMechBanner = document.getElementById('new-mech-banner');
+const deathScreen = document.getElementById('death-screen');
+const deathTitle = document.getElementById('death-title');
+const deathSubtitle = document.getElementById('death-subtitle');
+const deathStats = document.getElementById('death-stats');
+const deathRetryBtn = document.getElementById('death-retry');
+const deathMenuBtn = document.getElementById('death-menu');
+const achToast = document.getElementById('ach-toast');
+const achPanel = document.getElementById('ach-panel');
+const shopPanel = document.getElementById('shop-panel');
+const achList = document.getElementById('ach-list');
+const achProgress = document.getElementById('ach-progress');
+const customPanel = document.getElementById('custom-panel');
+const customList = document.getElementById('custom-list');
+const importPanel = document.getElementById('import-panel');
+const exportPanel = document.getElementById('export-panel');
+const editorBar = document.getElementById('editor-bar');
+const editorBottom = document.getElementById('editor-bottom');
+const editorNameInput = document.getElementById('editor-name');
+const editorHint = document.getElementById('editor-hint');
+const touchControls = document.getElementById('touch-controls');
+const topButtons = {
+  menu: document.getElementById('btn-menu-top'),
+  hub: document.getElementById('btn-hub-top'),
+  restart: document.getElementById('btn-restart-top'),
+};
+const lanPanel = document.getElementById('lan-panel');
+const lanCodeInput = document.getElementById('lan-code');
+const lanStatus = document.getElementById('lan-status');
+
+let VW = 0, VH = 0, DPR = 1, SCALE = 1, OFFSET_Y = 0;
+const WORLD_W = 1280, WORLD_H = 720;
+
+// ============================================================
+// ACHIEVEMENTS + STATS
+// ============================================================
+const ACHIEVEMENTS = [
+  { id:'first_steps',  icon:'👣', name:'ERSTE SCHRITTE',    desc:'Beende dein erstes Level' },
+  { id:'ten_levels',   icon:'🔥', name:'AUSDAUERND',        desc:'Beende 10 Level' },
+  { id:'fifty_levels', icon:'🌟', name:'HALBZEIT',          desc:'Beende 50 Level' },
+  { id:'perfect',      icon:'✨', name:'PERFEKTIONIST',     desc:'Beende ein Level ohne zu sterben' },
+  { id:'boss_slayer',  icon:'💀', name:'BOSS-BESIEGER',     desc:'Besiege einen Boss' },
+  { id:'key_master',   icon:'🔑', name:'SCHLÜSSELMEISTER',  desc:'Sammle 5 Schlüssel insgesamt' },
+  { id:'endless_10',   icon:'♾️', name:'ENDLOS-LÄUFER',     desc:'Erreiche Endlos-Level 10' },
+  { id:'endless_25',   icon:'🚀', name:'ENDLOS-HELD',       desc:'Erreiche Endlos-Level 25' },
+  { id:'impossible',   icon:'☠️', name:'UNMÖGLICH?',        desc:'Beende ein Level auf Unmöglich' },
+  { id:'world_clear',  icon:'👑', name:'WELTENBEZWINGER',   desc:'Besiege den Boss einer Welt' },
+  { id:'creator',      icon:'🛠️', name:'KREATIV',           desc:'Erstelle dein erstes Custom-Level' },
+];
+
+let stats = {};
+try { stats = JSON.parse(localStorage.getItem('parkour_stats') || '{}'); } catch {}
+if (!stats.achievements) stats.achievements = [];
+if (stats.completed === undefined) stats.completed = 0;
+if (stats.perfect === undefined) stats.perfect = 0;
+if (stats.bossKills === undefined) stats.bossKills = 0;
+if (stats.keysTotal === undefined) stats.keysTotal = 0;
+if (stats.endlessMax === undefined) stats.endlessMax = 0;
+if (stats.imposWins === undefined) stats.imposWins = 0;
+if (stats.worldsCleared === undefined) stats.worldsCleared = 0;
+if (stats.customCreated === undefined) stats.customCreated = 0;
+function saveStats() { try { localStorage.setItem('parkour_stats', JSON.stringify(stats)); } catch {} }
+function hasAch(id) { return stats.achievements.includes(id); }
+function giveAch(id) {
+  if (hasAch(id)) return;
+  stats.achievements.push(id); saveStats();
+  const a = ACHIEVEMENTS.find(x => x.id === id);
+  if (a) showAchToast(a);
+}
+function showAchToast(a) {
+  achToast.querySelector('.ach-icon').textContent = a.icon;
+  achToast.querySelector('.ach-name').textContent = a.name;
+  achToast.querySelector('.ach-desc').textContent = a.desc;
+  achToast.classList.add('show');
+  setTimeout(() => achToast.classList.remove('show'), 3500);
+}
+function showSimpleToast(icon, name) {
+  achToast.querySelector('.ach-icon').textContent = icon;
+  achToast.querySelector('.ach-name').textContent = name;
+  achToast.querySelector('.ach-desc').textContent = '';
+  achToast.classList.add('show');
+  setTimeout(() => achToast.classList.remove('show'), 2200);
+}
+function checkAchProgress() {
+  if (stats.completed >= 1) giveAch('first_steps');
+  if (stats.completed >= 10) giveAch('ten_levels');
+  if (stats.completed >= 50) giveAch('fifty_levels');
+  if (stats.bossKills >= 1) giveAch('boss_slayer');
+  if (stats.keysTotal >= 5) giveAch('key_master');
+  if (stats.endlessMax >= 10) giveAch('endless_10');
+  if (stats.endlessMax >= 25) giveAch('endless_25');
+  if (stats.imposWins >= 1) giveAch('impossible');
+  if (stats.worldsCleared >= 1) giveAch('world_clear');
+  if (stats.customCreated >= 1) giveAch('creator');
+}
+
+// ============================================================
+// THEMES
+// ============================================================
+const WORLD_THEMES = [
+  { name:'Welt 1 – Sandgelb', bg:'#d9a64e', bgDark:'#b88a3a', block:'#8c5230', blockDark:'#5e3418',
+    portal:'#ffffff', portalRim:'#5e3418', player:'#0a0505', playerAccent:'#ffffff',
+    danger:'#c41818', dangerDark:'#7a0808', lava:'#5a0808', lavaTop:'#9c1010',
+    key:'#ffd84a', keyGlow:'#fff2a0',
+    hubBgOuter:'#5a0800', hubIsland:'#f59e0b', hubIslandShadow:'#c47404', hubPath:'#c47404',
+    hubDoor:'#b86a20', hubDoorDark:'#7a4210', hubDoorCurrent:'#ffe15a', hubDoorDone:'#5cd85c', hubDoorLocked:'#8a5a30' },
+  { name:'Welt 2 – Orange', bg:'#e88030', bgDark:'#c06020', block:'#8a3010', blockDark:'#5a1e08',
+    portal:'#ffffff', portalRim:'#5a1e08', player:'#0a0505', playerAccent:'#ffffff',
+    danger:'#c41818', dangerDark:'#7a0808', lava:'#5a0808', lavaTop:'#9c1010',
+    key:'#ffd84a', keyGlow:'#fff2a0',
+    hubBgOuter:'#4a1a00', hubIsland:'#ff7e30', hubIslandShadow:'#c45010', hubPath:'#c45010',
+    hubDoor:'#a84412', hubDoorDark:'#682808', hubDoorCurrent:'#ffe15a', hubDoorDone:'#5cd85c', hubDoorLocked:'#7a3a18' },
+  { name:'Welt 3 – Lila', bg:'#6a2a8a', bgDark:'#4a1a6a', block:'#a85532', blockDark:'#7a3a20',
+    portal:'#ffffff', portalRim:'#7a3a20', player:'#ffffff', playerAccent:'#0a0505',
+    danger:'#ff3030', dangerDark:'#aa1818', lava:'#2a0a2a', lavaTop:'#8a20aa',
+    key:'#ffd84a', keyGlow:'#fff2a0',
+    hubBgOuter:'#1a0528', hubIsland:'#a44ad8', hubIslandShadow:'#682898', hubPath:'#682898',
+    hubDoor:'#7a3a8a', hubDoorDark:'#4a2058', hubDoorCurrent:'#ffe15a', hubDoorDone:'#5cd85c', hubDoorLocked:'#5a3070' },
+  { name:'Welt 4 – Rot', bg:'#b53a1e', bgDark:'#8a2810', block:'#e88550', blockDark:'#c26530',
+    portal:'#ffffff', portalRim:'#8a2810', player:'#ffffff', playerAccent:'#ffdd66',
+    danger:'#ff2020', dangerDark:'#aa0808', lava:'#4a0606', lavaTop:'#aa1010',
+    key:'#ffd84a', keyGlow:'#fff2a0',
+    hubBgOuter:'#360404', hubIsland:'#e84828', hubIslandShadow:'#a42810', hubPath:'#a42810',
+    hubDoor:'#8a2818', hubDoorDark:'#58140a', hubDoorCurrent:'#ffe15a', hubDoorDone:'#5cd85c', hubDoorLocked:'#6a2a20' },
+  { name:'Welt 5 – Dunkelrot', bg:'#3a0a0a', bgDark:'#2a0606', block:'#7a1010', blockDark:'#4a0808',
+    portal:'#ffdd66', portalRim:'#ffaa22', player:'#ffffff', playerAccent:'#ff4444',
+    danger:'#ff4444', dangerDark:'#aa0000', lava:'#110000', lavaTop:'#660000',
+    key:'#ffdd66', keyGlow:'#fff2a0',
+    hubBgOuter:'#1a0202', hubIsland:'#8a1010', hubIslandShadow:'#550606', hubPath:'#550606',
+    hubDoor:'#5a1818', hubDoorDark:'#350808', hubDoorCurrent:'#ffdd66', hubDoorDone:'#5cd85c', hubDoorLocked:'#401010' }
+];
+let THEME = WORLD_THEMES[0];
+
+const ENDLESS_DIFFS = {
+  easy:  { name:'Leicht',      baseGapX:130, baseGapY:55,  sawBase:0.15, spikeBase:0.25, moveBase:0.10, speedBase:65,  sawSpdBase:1.0, lavaSpikes:1 },
+  mid:   { name:'Mittel',      baseGapX:145, baseGapY:70,  sawBase:0.30, spikeBase:0.40, moveBase:0.25, speedBase:90,  sawSpdBase:1.4, lavaSpikes:2 },
+  hard:  { name:'Schwer',      baseGapX:160, baseGapY:85,  sawBase:0.45, spikeBase:0.55, moveBase:0.45, speedBase:120, sawSpdBase:1.8, lavaSpikes:2 },
+  vhard: { name:'Sehr Schwer', baseGapX:175, baseGapY:95,  sawBase:0.60, spikeBase:0.70, moveBase:0.60, speedBase:150, sawSpdBase:2.2, lavaSpikes:3 },
+  impos: { name:'Unmöglich',   baseGapX:190, baseGapY:105, sawBase:0.75, spikeBase:0.85, moveBase:0.75, speedBase:180, sawSpdBase:2.6, lavaSpikes:4 },
+};
+const MECHANIC_PROGRESSION = {
+  easy:  { spikes:2,  saws:4,  movingPlatforms:6,  popUpSpikes:8,  crumble:10, smallerPlatforms:12, verticalSaws:15, projectiles:20, doubleSpikes:22, fastSaws:25 },
+  mid:   { spikes:1,  saws:2,  movingPlatforms:3,  popUpSpikes:5,  crumble:6,  smallerPlatforms:8,  verticalSaws:10, projectiles:14, doubleSpikes:16, fastSaws:18 },
+  hard:  { spikes:1,  saws:1,  movingPlatforms:2,  popUpSpikes:3,  crumble:4,  smallerPlatforms:5,  verticalSaws:6,  projectiles:8,  doubleSpikes:10, fastSaws:12 },
+  vhard: { spikes:1,  saws:1,  movingPlatforms:1,  popUpSpikes:2,  crumble:2,  smallerPlatforms:3,  verticalSaws:4,  projectiles:5,  doubleSpikes:6,  fastSaws:8  },
+  impos: { spikes:1,  saws:1,  movingPlatforms:1,  popUpSpikes:1,  crumble:1,  smallerPlatforms:1,  verticalSaws:1,  projectiles:1,  doubleSpikes:2,  fastSaws:3  },
+};
+const MECH_NAMES = {
+  spikes:'⚔ STACHELN!', saws:'⚙ SÄGEBLÄTTER!', movingPlatforms:'↔ BEWEGLICHE PLATTFORMEN!',
+  popUpSpikes:'⚡ POP-UP-STACHELN!', crumble:'💥 WEGBRECHENDE BÖDEN!',
+  smallerPlatforms:'📏 PLATTFORMEN WERDEN KLEINER!', verticalSaws:'↕ VERTIKALE SÄGEN!',
+  projectiles:'⚠ PROJEKTILE! ⚠', doubleSpikes:'⚔⚔ DOPPEL-STACHELN!', fastSaws:'⚙⚙ SCHNELLE SÄGEN!',
+};
+
+// ============================================================
+// CONSTANTS
+// ============================================================
+const GRAVITY = 2300, JUMP_VEL = -880, MOVE_SPEED = 340, MAX_FALL = 1400;
+const PLAYER_W = 20, PLAYER_H = 28;
+const JUMP_BUFFER_TIME = 0.14, COYOTE_TIME = 0.08;
+
+// ============================================================
+// STATE
+// ============================================================
+const state = {
+  screen: 'menu',
+  gameMode: 'world', // 'world' | 'endless' | 'lan' | 'custom'
+  worldIndex: 0,
+  endlessDiffKey: 'easy',
+  doorIndex: 0,
+  stageIndex: 1,
+  doorIsBoss: false,
+  doorIsSecret: false,
+  endlessLevel: 1,
+  worldProgress: [1, 1, 1, 1, 1],
+  keysCollected: [0, 0, 0, 0, 0],
+  secretUnlocked: [false, false, false, false, false],
+  platforms: [], hazards: [], portal: null, keyEntity: null,
+  startPos: { x:80, y:500 },
+  groundY: 0, lavaY: 0,
+  player: { x:80, y:500, vx:0, vy:0, onGround:false, animTime:0, facing:1, portalShrink:1, dead:false, deadTimer:0, particles:[], jumpBuffer:0, coyoteTimer:0, wasOnGround:false },
+  boss: null,
+  time: 0, shake: 0, lavaScroll: 0, portalTransition: null,
+  hubNodes: [], hubTime: 0,
+  endlessProg: 0, endlessMech: null,
+  projectileTimer: 0, projectileInterval: 0,
+  bannerTimer: 0, lastAnnouncedMechanic: '',
+  levelDeaths: 0, attempts: 0,
+  // Custom-Modus
+  customMode: null, // 'test' | 'play'
+  customLevelIdx: -1,
+  customLevelName: '',
+  customFrom: null, // 'editor' | 'library'
+  lan: { active:false, isHost:false, code:'', remotePlayer:{ x:200,y:500,vx:0,vy:0,animTime:0,facing:1,onGround:false } },
+};
+const keys = { left:false, right:false, jump:false, jumpPressed:false };
+let hubClickLock = 0;
+
+// ============================================================
+// EDITOR STATE
+// ============================================================
+const EDITOR_GRID = 20;
+const editor = {
+  active: false,
+  tool: 'platform',
+  levelName: 'Mein Level',
+  platforms: [],
+  hazards: [],
+  playerStart: { x: 60, y: 500 },
+  portal: { x: 1150, y: 500, w: 46, h: 64 },
+  drag: null,
+  editingId: null,
+};
+function snapG(v) { return Math.round(v / EDITOR_GRID) * EDITOR_GRID; }
+
+// ============================================================
+// CUSTOM STORAGE
+// ============================================================
+function getCustomLevels() {
+  try { return JSON.parse(localStorage.getItem('parkour_custom') || '[]'); }
+  catch(e) { return []; }
+}
+function saveCustomLevels(lvls) {
+  try { localStorage.setItem('parkour_custom', JSON.stringify(lvls)); } catch {}
+}
+function encodeCustomLevel(lvl) {
+  const data = {
+    n: lvl.name,
+    p: lvl.platforms.map(p => [p.x, p.y, p.w, p.h]),
+    h: lvl.hazards.map(h => {
+      if (h.type === 'spike') return ['s', h.x, h.y, h.w, h.h];
+      if (h.type === 'saw') return ['w', h.x, h.y, h.r];
+      return null;
+    }).filter(Boolean),
+    ps: [lvl.playerStart.x, lvl.playerStart.y],
+    pt: [lvl.portal.x, lvl.portal.y, lvl.portal.w, lvl.portal.h],
+  };
+  const json = JSON.stringify(data);
+  const b64 = btoa(unescape(encodeURIComponent(json)));
+  return 'PKR1_' + b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function decodeCustomLevel(code) {
+  try {
+    code = code.trim();
+    if (!code.startsWith('PKR1_')) return null;
+    const b64 = code.slice(5).replace(/-/g, '+').replace(/_/g, '/');
+    const pad = b64.length % 4;
+    const padded = pad ? b64 + '='.repeat(4 - pad) : b64;
+    const json = decodeURIComponent(escape(atob(padded)));
+    const data = JSON.parse(json);
+    return {
+      id: 'lvl_' + Date.now() + '_' + Math.random().toString(36).slice(2),
+      name: data.n || 'Imported Level',
+      author: 'Imported',
+      created: Date.now(),
+      platforms: (data.p || []).map(([x,y,w,h]) => ({ x, y, w, h })),
+      hazards: (data.h || []).map(hh => {
+        if (hh[0] === 's') return { type:'spike', x:hh[1], y:hh[2], w:hh[3], h:hh[4] };
+        if (hh[0] === 'w') return { type:'saw', x:hh[1], y:hh[2], r:hh[3], baseX:hh[1], baseY:hh[2], moveRange:0, moveSpeed:0, phase:0, horizontal:true };
+        return null;
+      }).filter(Boolean),
+      playerStart: { x: data.ps[0], y: data.ps[1] },
+      portal: { x: data.pt[0], y: data.pt[1], w: data.pt[2], h: data.pt[3] },
+    };
+  } catch(e) { return null; }
+}
+
+// ============================================================
+// BANNER
+// ============================================================
+function showMechBanner(text) {
+  newMechBanner.textContent = text;
+  newMechBanner.classList.add('show');
+  state.bannerTimer = 2.2;
+  state.lastAnnouncedMechanic = text;
+}
+function updateBanner(dt) {
+  if (state.bannerTimer > 0) {
+    state.bannerTimer -= dt;
+    if (state.bannerTimer <= 0) newMechBanner.classList.remove('show');
+  }
+}
+function checkAndAnnounceMechanic(level, diffKey) {
+  const MECH = MECHANIC_PROGRESSION[diffKey];
+  for (const key of Object.keys(MECH)) {
+    if (MECH[key] === level) {
+      const name = MECH_NAMES[key] || key.toUpperCase();
+      if (state.lastAnnouncedMechanic !== name) { showMechBanner(name); return; }
+    }
+  }
+}
+
+// ============================================================
+// INPUT
+// ============================================================
+function pressJump() {
+  keys.jump = true; keys.jumpPressed = true;
+  if (state.player) state.player.jumpBuffer = JUMP_BUFFER_TIME;
+  if (state.lan.active) sendLanInput();
+}
+function releaseJump() {
+  keys.jump = false;
+  if (state.lan.active) sendLanInput();
+}
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'ArrowLeft'  || e.code === 'KeyA') { keys.left = true; if (state.lan.active) sendLanInput(); }
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') { keys.right = true; if (state.lan.active) sendLanInput(); }
+  if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+    if (!keys.jump) pressJump();
+    keys.jump = true; e.preventDefault();
+  }
+  if (e.code === 'KeyR' && state.screen === 'playing') restartStage();
+  if (e.code === 'Escape') {
+    if (state.screen === 'editor') closeEditor();
+    else if (state.screen === 'custom') hideCustomPanel();
+    else showMenu();
+  }
+});
+window.addEventListener('keyup', (e) => {
+  if (e.code === 'ArrowLeft'  || e.code === 'KeyA') { keys.left = false; if (state.lan.active) sendLanInput(); }
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') { keys.right = false; if (state.lan.active) sendLanInput(); }
+  if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') releaseJump();
+});
+function bindTouch(el, onDown, onUp) {
+  const down = (e) => { e.preventDefault(); onDown(); };
+  const up   = (e) => { e.preventDefault(); onUp(); };
+  el.addEventListener('touchstart', down, { passive:false });
+  el.addEventListener('touchend', up, { passive:false });
+  el.addEventListener('touchcancel', up, { passive:false });
+  el.addEventListener('mousedown', down);
+  el.addEventListener('mouseup', up);
+  el.addEventListener('mouseleave', up);
+}
+bindTouch(document.getElementById('btn-left'),
+  () => { keys.left = true; if (state.lan.active) sendLanInput(); },
+  () => { keys.left = false; if (state.lan.active) sendLanInput(); });
+bindTouch(document.getElementById('btn-right'),
+  () => { keys.right = true; if (state.lan.active) sendLanInput(); },
+  () => { keys.right = false; if (state.lan.active) sendLanInput(); });
+bindTouch(document.getElementById('btn-jump'), pressJump, releaseJump);
+document.addEventListener('gesturestart', e => e.preventDefault());
+document.addEventListener('touchmove', e => {
+  if (e.target === canvas || e.target.classList.contains('touch-btn')) e.preventDefault();
+}, { passive:false });
+
+function resize() {
+  VW = window.innerWidth; VH = window.innerHeight;
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.floor(VW * DPR); canvas.height = Math.floor(VH * DPR);
+  canvas.style.width = VW + 'px'; canvas.style.height = VH + 'px';
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  SCALE = Math.min(VW / WORLD_W, VH / WORLD_H);
+  OFFSET_Y = (VH - WORLD_H * SCALE) / 2;
+}
+window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 100));
+function getWorldTransform() {
+  const scale = Math.min(VW / WORLD_W, VH / WORLD_H);
+  return { scale, ox: (VW - WORLD_W * scale) / 2, oy: (VH - WORLD_H * scale) / 2 };
+}
+function screenToWorld(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  const { scale, ox, oy } = getWorldTransform();
+  return { x: (clientX - rect.left - ox) / scale, y: (clientY - rect.top - oy) / scale };
+}
+
+function makeRNG(seed) {
+  let s = seed >>> 0;
+  return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+}
+
+// ============================================================
+// STAGE GENERATOR (Welt-Modus)
+// ============================================================
+function generateStage(worldIdx, doorIdx, stageIdx) {
+  const doorMechanic = doorIdx % 5;
+  const worldMul = [0.7, 0.9, 1.1, 1.3, 1.5][worldIdx];
+  const doorMul = 0.6 + (doorIdx / 16) * 0.8;
+  const diff = worldMul * doorMul;
+  const stageMul = [0.7, 0.9, 1.0, 1.2, 1.4][stageIdx - 1];
+  const rng = makeRNG(worldIdx*100000 + doorIdx*1000 + stageIdx*17 + 13);
+  const platforms = [], hazards = [];
+  const groundY = WORLD_H - 110, lavaY = WORLD_H - 70;
+  const startW = 130, endW = 140, portalX = WORLD_W - endW - 40;
+  platforms.push({ x:0, y:groundY, w:startW, h:110, moving:false, baseX:0, baseY:groundY, dx:0, dy:0, phase:0, speed:0, crumble:false, crumbleTimer:0, crumbleBroken:false });
+  platforms.push({ x:portalX - 20, y:groundY, w:endW, h:110, moving:false, baseX:portalX-20, baseY:groundY, dx:0, dy:0, phase:0, speed:0, crumble:false, crumbleTimer:0, crumbleBroken:false });
+  const portal = { x:portalX, y:groundY - 64, w:46, h:64 };
+  const lavaSpikeCount = Math.min(4, Math.floor(diff * 2));
+  const lavaStart = startW, lavaEnd = portalX - 20;
+  for (let i = 0; i < lavaSpikeCount; i++) {
+    const segW = (lavaEnd - lavaStart) / (lavaSpikeCount + 1);
+    const sx = lavaStart + segW * (i + 0.5) - 35;
+    hazards.push({ type:'lavaSpikes', x:sx, y:lavaY-14, w:70, h:14 });
+  }
+  const steps = 3 + Math.floor(diff * 3) + (stageIdx >= 4 ? 1 : 0);
+  const innerStart = startW + 30, innerEnd = portalX - 20 - 30;
+  const totalSpan = innerEnd - innerStart;
+  const platWbase = Math.min(110, Math.max(70, totalSpan / (steps + 1) - 25));
+  const platShrink = 1 - (stageIdx - 1) * 0.075;
+  const platW = Math.max(48, platWbase * platShrink);
+  const platH = 22;
+  let prevRightX = startW, prevY = groundY;
+  for (let i = 0; i < steps; i++) {
+    const centerT = (i + 1) / (steps + 1);
+    const targetCenter = innerStart + totalSpan * centerT;
+    let x = targetCenter - platW / 2 + (rng()*2-1) * 20;
+    const gap = x - prevRightX;
+    const maxGap = Math.min(200, 145 * diff * stageMul);
+    if (gap > maxGap) x = prevRightX + maxGap;
+    if (gap < 60) x = prevRightX + 60;
+    let y = prevY + (rng()*2-1) * 60 * diff;
+    if (centerT > 0.5) y = y*0.5 + (groundY-70)*0.5;
+    y = Math.max(230, Math.min(groundY - 60, y));
+    const maxY = Math.min(105, 75 * diff);
+    if (y - prevY > maxY) y = prevY + maxY;
+    if (prevY - y > maxY) y = prevY - maxY;
+    const crumble = (stageIdx >= 3 && i > 0 && rng() < 0.5 * stageMul) || (doorMechanic === 0 && stageIdx >= 2);
+    let moving = false, dx = 0, dy = 0, phase = rng()*Math.PI*2, speed = 0;
+    if (doorMechanic === 2 && rng() < 0.6 * stageMul) {
+      moving = true; speed = 70 * (0.8 + rng()*0.5);
+      if (rng() < 0.5) dx = 30; else dy = 18;
+    } else if (rng() < 0.25 * diff * stageMul) {
+      moving = true; speed = 60 * (0.8 + rng()*0.5);
+      if (rng() < 0.5) dx = 25; else dy = 15;
+    }
+    platforms.push({ x, y, w:platW, h:platH, moving, baseX:x, baseY:y, dx, dy, phase, speed, crumble, crumbleTimer:0, crumbleBroken:false });
+    const spikeChance = (doorMechanic === 4 ? 0.5 : 0.25) * diff * stageMul;
+    if (rng() < spikeChance && platW > 80) {
+      const sw = 30 + rng()*15;
+      const sx = x + 25 + rng() * (platW - sw - 50);
+      hazards.push({ type:'spike', x:sx, y:y-10, w:sw, h:10, platform:platforms[platforms.length-1], offsetX:sx-x, popUp: stageIdx >= 3, popUpDelay: 0.3 + rng()*0.4, popUpTimer: 0, popUpActive: stageIdx < 3 });
+    }
+    const sawChance = (doorMechanic === 1 ? 0.5 : 0.25) * diff * stageMul;
+    if (rng() < sawChance && gap > 80) {
+      const r = 10 + rng()*4;
+      const sx = prevRightX + gap*0.5;
+      const sy = Math.min(prevY, y) - 25 - rng()*30;
+      hazards.push({ type:'saw', x:sx, y:sy, r, baseX:sx, baseY:sy, moveRange: 15 + rng()*20, moveSpeed: 1.2 + rng()*1.5, phase: rng()*Math.PI*2, horizontal: rng()<0.5 });
+    }
+    prevRightX = x + platW; prevY = y;
+  }
+  const lastGap = (portalX - 20) - prevRightX;
+  const maxGapEnd = Math.min(200, 145 * diff * stageMul);
+  if (lastGap > maxGapEnd) {
+    const extraW = 90;
+    const extraX = prevRightX + (lastGap - extraW) / 2;
+    const extraY = Math.max(230, Math.min(groundY - 60, prevY + (rng()*2-1) * 35));
+    platforms.push({ x:extraX, y:extraY, w:extraW, h:22, moving:false, baseX:extraX, baseY:extraY, dx:0, dy:0, phase:0, speed:0, crumble:false });
+  }
+  let keyEntity = null;
+  const isKeyDoor = (doorIdx === 3 || doorIdx === 7 || doorIdx === 11 || doorIdx === 15);
+  if (isKeyDoor && stageIdx === 5) keyEntity = { x: WORLD_W * 0.5, y: 180, w: 24, h: 30, collected: false, bob: 0 };
+  return { platforms, hazards, portal, startPos: { x:60, y:groundY - PLAYER_H }, groundY, lavaY, keyEntity };
+}
+
+// ============================================================
+// ENDLOS-GENERATOR
+// ============================================================
+function generateEndlessLevel(levelNum, diffKey) {
+  const base = ENDLESS_DIFFS[diffKey];
+  const MECH = MECHANIC_PROGRESSION[diffKey];
+  const prog = Math.min(levelNum / 50, 1);
+  const rng = makeRNG(levelNum * 7919 + diffKey.charCodeAt(0)*131 + 17);
+  const hasSpikes = levelNum >= MECH.spikes;
+  const hasSaws = levelNum >= MECH.saws;
+  const hasMoving = levelNum >= MECH.movingPlatforms;
+  const hasPopUp = levelNum >= MECH.popUpSpikes;
+  const hasCrumble = levelNum >= MECH.crumble;
+  const hasSmaller = levelNum >= MECH.smallerPlatforms;
+  const hasVerticalSaws = levelNum >= MECH.verticalSaws;
+  const hasDoubleSpikes = levelNum >= MECH.doubleSpikes;
+  const hasFastSaws = levelNum >= MECH.fastSaws;
+  const platforms = [], hazards = [];
+  const groundY = WORLD_H - 110, lavaY = WORLD_H - 70;
+  const startW = 130, endW = 140, portalX = WORLD_W - endW - 40;
+  platforms.push({ x:0, y:groundY, w:startW, h:110, moving:false, baseX:0, baseY:groundY, dx:0, dy:0, phase:0, speed:0, crumble:false, crumbleTimer:0, crumbleBroken:false });
+  platforms.push({ x:portalX - 20, y:groundY, w:endW, h:110, moving:false, baseX:portalX-20, baseY:groundY, dx:0, dy:0, phase:0, speed:0, crumble:false, crumbleTimer:0, crumbleBroken:false });
+  const portal = { x:portalX, y:groundY - 64, w:46, h:64 };
+  const lavaSpikeCount = Math.min(5, base.lavaSpikes + Math.floor(levelNum / 15));
+  const lavaStart = startW, lavaEnd = portalX - 20;
+  for (let i = 0; i < lavaSpikeCount; i++) {
+    const segW = (lavaEnd - lavaStart) / (lavaSpikeCount + 1);
+    const sx = lavaStart + segW * (i + 0.5) - 35;
+    hazards.push({ type:'lavaSpikes', x:sx, y:lavaY-14, w:70, h:14 });
+  }
+  const steps = 4 + Math.floor(prog * 3);
+  const innerStart = startW + 30, innerEnd = portalX - 20 - 30;
+  const totalSpan = innerEnd - innerStart;
+  let platW = Math.min(110, Math.max(55, totalSpan / (steps + 1) - 25));
+  if (hasSmaller) {
+    const shrink = Math.min(0.5, (levelNum - MECH.smallerPlatforms) * 0.025);
+    platW = Math.max(38, platW * (1 - shrink));
+  }
+  const platH = 22;
+  let prevRightX = startW, prevY = groundY;
+  for (let i = 0; i < steps; i++) {
+    const centerT = (i + 1) / (steps + 1);
+    const targetCenter = innerStart + totalSpan * centerT;
+    let x = targetCenter - platW / 2 + (rng()*2-1) * 20;
+    const gap = x - prevRightX;
+    const maxGap = base.baseGapX + prog * 30;
+    if (gap > maxGap) x = prevRightX + maxGap;
+    if (gap < 60) x = prevRightX + 60;
+    let y = prevY + (rng()*2-1) * base.baseGapY;
+    if (centerT > 0.5) y = y*0.5 + (groundY-70)*0.5;
+    y = Math.max(220, Math.min(groundY - 60, y));
+    if (y - prevY > base.baseGapY) y = prevY + base.baseGapY;
+    if (prevY - y > base.baseGapY) y = prevY - base.baseGapY;
+    const crumble = hasCrumble && (levelNum > MECH.crumble && rng() < 0.35 * prog);
+    const moving = hasMoving && (rng() < base.moveBase * (0.5 + prog * 0.7));
+    let dx = 0, dy = 0, phase = rng()*Math.PI*2, speed = 0;
+    if (moving) {
+      speed = base.speedBase * (0.7 + rng()*0.5);
+      if (rng() < 0.5) dx = 25 + rng()*10; else dy = 15 + rng()*8;
+    }
+    platforms.push({ x, y, w:platW, h:platH, moving, baseX:x, baseY:y, dx, dy, phase, speed, crumble, crumbleTimer:0, crumbleBroken:false });
+    if (hasSpikes && rng() < base.spikeBase * (0.5 + prog * 0.7) && platW > 65) {
+      const sw = 28 + rng()*12;
+      const sx = x + 15 + rng() * (platW - sw - 30);
+      hazards.push({ type:'spike', x:sx, y:y-10, w:sw, h:10, platform:platforms[platforms.length-1], offsetX:sx-x, popUp: hasPopUp && levelNum > MECH.popUpSpikes, popUpDelay: 0.25 + rng()*0.4, popUpTimer: 0, popUpActive: !(hasPopUp && levelNum > MECH.popUpSpikes) });
+      if (hasDoubleSpikes && rng() < 0.5 && platW > 80) {
+        const sw2 = 24 + rng()*10;
+        const sx2 = x + rng() * (platW - sw2);
+        if (Math.abs(sx2 - sx) > sw + sw2 + 8) {
+          hazards.push({ type:'spike', x:sx2, y:y-10, w:sw2, h:10, platform:platforms[platforms.length-1], offsetX:sx2-x, popUp: hasPopUp, popUpDelay: 0.4 + rng()*0.3, popUpTimer: 0, popUpActive: !hasPopUp });
+        }
+      }
+    }
+    if (hasSaws && rng() < base.sawBase * (0.5 + prog * 0.7) && gap > 80) {
+      const r = 10 + rng()*4;
+      const sx = prevRightX + gap*0.5;
+      const sy = Math.min(prevY, y) - 25 - rng()*30;
+      const isVertical = hasVerticalSaws && rng() < 0.4;
+      const spdMul = hasFastSaws ? (1.3 + rng()*0.8) : 1.0;
+      hazards.push({ type:'saw', x:sx, y:sy, r, baseX:sx, baseY:sy, moveRange: isVertical ? (25 + rng()*20) : (15 + rng()*20), moveSpeed: base.sawSpdBase * (0.8 + rng()*0.6) * spdMul, phase: rng()*Math.PI*2, horizontal: !isVertical, isVertical });
+    }
+    prevRightX = x + platW; prevY = y;
+  }
+  const lastGap = (portalX - 20) - prevRightX;
+  if (lastGap > base.baseGapX + prog * 30) {
+    const extraW = 90;
+    const extraX = prevRightX + (lastGap - extraW) / 2;
+    const extraY = Math.max(220, Math.min(groundY - 60, prevY + (rng()*2-1) * 35));
+    platforms.push({ x:extraX, y:extraY, w:extraW, h:22, moving:false, baseX:extraX, baseY:extraY, dx:0, dy:0, phase:0, speed:0, crumble:false });
+  }
+  return { platforms, hazards, portal, startPos: { x:60, y:groundY - PLAYER_H }, groundY, lavaY, keyEntity: null, hasProjectiles: levelNum >= MECH.projectiles };
+}
+
+// ============================================================
+// BOSS
+// ============================================================
+function generateBossLevel() {
+  const platforms = [], hazards = [];
+  const groundY = WORLD_H - 110, lavaY = WORLD_H - 70;
+  platforms.push({ x:0, y:groundY, w:220, h:110, moving:false, baseX:0, baseY:groundY, dx:0, dy:0, phase:0, speed:0, crumble:false });
+  platforms.push({ x:WORLD_W - 220, y:groundY, w:220, h:110, moving:false, baseX:WORLD_W-220, baseY:groundY, dx:0, dy:0, phase:0, speed:0, crumble:false });
+  platforms.push({ x:420, y:groundY - 140, w:140, h:22, moving:false, baseX:420, baseY:groundY-140, dx:0, dy:0, phase:0, speed:0, crumble:false });
+  platforms.push({ x:720, y:groundY - 140, w:140, h:22, moving:false, baseX:720, baseY:groundY-140, dx:0, dy:0, phase:0, speed:0, crumble:false });
+  hazards.push({ type:'lavaSpikes', x:260, y:lavaY-14, w:120, h:14 });
+  hazards.push({ type:'lavaSpikes', x:900, y:lavaY-14, w:120, h:14 });
+  const boss = { x: WORLD_W/2, y: 240, w: 100, h: 100, hp: 30, maxHp: 30, vx:0, vy:0, dir:1, shootTimer:1.5, hitFlash:0, dead:false, deadTimer:0 };
+  return { platforms, hazards, portal: null, startPos: { x:60, y:groundY - PLAYER_H }, groundY, lavaY, boss };
+}
+
+// ============================================================
+// HUB
+// ============================================================
+function buildHub() {
+  const nodes = [];
+  const worldIdx = state.worldIndex;
+  const highestDoor = state.worldProgress[worldIdx];
+  const doorPositions = [
+    { x: 140, y: 235 }, { x: 235, y: 215 }, { x: 330, y: 245 },
+    { x: 430, y: 220 }, { x: 530, y: 250 }, { x: 625, y: 225 },
+    { x: 625, y: 355 }, { x: 530, y: 380 }, { x: 430, y: 350 },
+    { x: 330, y: 385 }, { x: 230, y: 360 },
+    { x: 160, y: 485 }, { x: 255, y: 510 }, { x: 355, y: 490 },
+    { x: 455, y: 520 }, { x: 555, y: 495 },
+  ];
+  const doorW = 46, doorH = 54;
+  for (let i = 0; i < 16; i++) {
+    const dn = i + 1;
+    nodes.push({
+      x: doorPositions[i].x, y: doorPositions[i].y, w: doorW, h: doorH,
+      number: dn, type: 'normal',
+      unlocked: dn <= highestDoor, done: dn < highestDoor, current: dn === highestDoor, locked: dn > highestDoor,
+    });
+  }
+  const bossUnlocked = highestDoor >= 17;
+  nodes.push({ x: 800, y: 280, w: 86, h: 100, number: 'BOSS', type: 'boss', unlocked: bossUnlocked, done: false, current: false, locked: !bossUnlocked });
+  const secretUnlocked = state.secretUnlocked[worldIdx];
+  nodes.push({ x: 920, y: 450, w: 72, h: 86, number: 'GEHEIM', type: 'secret', unlocked: secretUnlocked, done: false, current: false, locked: !secretUnlocked });
+  nodes.push({ x: 810, y: 130, w: 64, h: 72, number: '∞', type: 'info', unlocked: false, done: false, current: false, locked: true });
+  state.hubNodes = nodes;
+}
+
+// ============================================================
+// START / LOAD
+// ============================================================
+function startWorld(worldIdx) {
+  state.gameMode = 'world'; state.worldIndex = worldIdx;
+  THEME = WORLD_THEMES[worldIdx];
+  document.body.style.background = THEME.hubBgOuter;
+  canvas.style.background = THEME.hubBgOuter;
+  overlay.classList.add('hidden'); deathScreen.classList.add('hidden');
+  state.lan.active = false; state.attempts = 0;
+  showHub();
+}
+function startEndless(diffKey) {
+  state.gameMode = 'endless'; state.endlessDiffKey = diffKey; state.endlessLevel = 1;
+  const wmap = { easy:0, mid:1, hard:2, vhard:3, impos:4 };
+  state.worldIndex = wmap[diffKey]; THEME = WORLD_THEMES[state.worldIndex];
+  document.body.style.background = THEME.bg; canvas.style.background = THEME.bg;
+  overlay.classList.add('hidden'); deathScreen.classList.add('hidden');
+  state.lan.active = false; state.lastAnnouncedMechanic = ''; state.attempts = 0;
+  loadEndlessLevel();
+}
+function loadEndlessLevel() {
+  resize();
+  const lvl = generateEndlessLevel(state.endlessLevel, state.endlessDiffKey);
+  state.platforms = lvl.platforms; state.hazards = lvl.hazards; state.portal = lvl.portal;
+  state.startPos = lvl.startPos; state.groundY = lvl.groundY; state.lavaY = lvl.lavaY;
+  state.keyEntity = null; state.boss = null; state.levelDeaths = 0;
+  state.endlessProg = Math.min(state.endlessLevel / 50, 1);
+  state.endlessMech = MECHANIC_PROGRESSION[state.endlessDiffKey];
+  if (lvl.hasProjectiles) {
+    const interval = Math.max(0.7, 2.5 - state.endlessProg * 1.8);
+    state.projectileInterval = interval; state.projectileTimer = 1.0;
+  } else { state.projectileInterval = 0; state.projectileTimer = 0; }
+  if (state.endlessLevel > stats.endlessMax) { stats.endlessMax = state.endlessLevel; saveStats(); checkAchProgress(); }
+  resetPlayer();
+  state.screen = 'playing'; state.time = 0; state.shake = 0; state.portalTransition = null;
+  keys.jumpPressed = false; state.player.particles = [];
+  setTopButtons(true, 'playing'); deathScreen.classList.add('hidden');
+  touchControls.classList.remove('hidden');
+  updateHUD();
+  setTimeout(() => { if (state.screen === 'playing' && state.gameMode === 'endless') checkAndAnnounceMechanic(state.endlessLevel, state.endlessDiffKey); }, 200);
+}
+function loadStage() {
+  resize();
+  let lvl;
+  if (state.doorIsBoss) { lvl = generateBossLevel(); state.boss = lvl.boss; }
+  else { lvl = generateStage(state.worldIndex, state.doorIndex, state.stageIndex); }
+  state.platforms = lvl.platforms; state.hazards = lvl.hazards; state.portal = lvl.portal;
+  state.startPos = lvl.startPos; state.groundY = lvl.groundY; state.lavaY = lvl.lavaY;
+  state.keyEntity = lvl.keyEntity || null;
+  state.projectileInterval = 0; state.projectileTimer = 0; state.levelDeaths = 0;
+  resetPlayer();
+  state.screen = 'playing'; state.time = 0; state.shake = 0; state.portalTransition = null;
+  keys.jumpPressed = false; state.player.particles = [];
+  setTopButtons(true, 'playing'); deathScreen.classList.add('hidden');
+  touchControls.classList.remove('hidden');
+  updateHUD();
+}
+function resetPlayer() {
+  const p = state.player;
+  p.x = state.startPos.x; p.y = state.startPos.y; p.vx = 0; p.vy = 0;
+  p.onGround = true; p.animTime = 0; p.facing = 1; p.portalShrink = 1;
+  p.dead = false; p.deadTimer = 0; p.jumpBuffer = 0; p.coyoteTimer = 0; p.wasOnGround = true;
+}
+function restartStage() {
+  if (state.screen === 'dead' || state.screen === 'playing') {
+    overlay.classList.add('hidden'); deathScreen.classList.add('hidden');
+    if (state.gameMode === 'endless') loadEndlessLevel();
+    else if (state.gameMode === 'custom') {
+      deathTitle.classList.remove('win');
+      if (state.customMode === 'test') replayCustomTest();
+      else playCustomLevel(state.customLevelIdx);
+    } else loadStage();
+  }
+}
+function failPlayer() {
+  if (state.player.dead) return;
+  state.player.dead = true; state.player.deadTimer = 0; state.shake = 0.35;
+  state.levelDeaths++; state.attempts++;
+  const p = state.player;
+  for (let i = 0; i < 24; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const sp = 80 + Math.random() * 200;
+    p.particles.push({ x: p.x + PLAYER_W/2, y: p.y + PLAYER_H/2, vx: Math.cos(a)*sp, vy: Math.sin(a)*sp - 100, life: 0.6, max: 0.6, size: 3 + Math.random()*3 });
+  }
+}
+function onPlayerDeathEnd() {
+  state.screen = 'dead';
+  newMechBanner.classList.remove('show'); state.bannerTimer = 0;
+  const titles = ['YOU DIED', 'LOSER', 'GAME OVER', 'TRY AGAIN'];
+  deathTitle.textContent = titles[Math.floor(Math.random() * titles.length)];
+  deathTitle.classList.remove('win');
+  let subtitle;
+  if (state.gameMode === 'custom') subtitle = `Custom · ${state.customLevelName}`;
+  else if (state.gameMode === 'endless') subtitle = `Endlos · ${ENDLESS_DIFFS[state.endlessDiffKey].name} · Level ${state.endlessLevel}`;
+  else if (state.doorIsBoss) subtitle = `Boss · ${THEME.name}`;
+  else if (state.doorIsSecret) subtitle = `Geheim · ${THEME.name} · Stage ${state.stageIndex}/5`;
+  else subtitle = `${THEME.name} · Tür ${state.doorIndex + 1} · Stage ${state.stageIndex}/5`;
+  deathSubtitle.textContent = subtitle;
+  deathStats.innerHTML = `Versuche in diesem Level: <b>${state.levelDeaths}</b>`;
+  if (state.gameMode === 'custom') {
+    deathRetryBtn.textContent = 'NOCHMAL';
+    deathRetryBtn.onclick = () => { deathScreen.classList.add('hidden'); if (state.customMode === 'test') replayCustomTest(); else playCustomLevel(state.customLevelIdx); };
+    deathMenuBtn.textContent = state.customMode === 'test' ? 'ZUM EDITOR' : 'ZURÜCK';
+    deathMenuBtn.onclick = () => { deathScreen.classList.add('hidden'); if (state.customMode === 'test') openEditor(true); else showCustomPanel(); };
+  } else {
+    deathRetryBtn.textContent = 'NOCHMAL';
+    deathRetryBtn.onclick = () => { deathScreen.classList.add('hidden'); if (state.gameMode === 'endless') loadEndlessLevel(); else loadStage(); };
+    deathMenuBtn.textContent = 'MENÜ';
+    deathMenuBtn.onclick = () => { deathScreen.classList.add('hidden'); showMenu(); };
+  }
+  deathScreen.classList.remove('hidden');
+  setTopButtons(true, 'dead');
+}
+function startPortalTransition() { state.screen = 'portal'; state.portalTransition = { t: 0, duration: 0.45 }; }
+function finishPortalTransition() {
+  if (state.gameMode === 'custom') { showCustomWinScreen(); return; }
+  if (state.gameMode === 'endless') {
+    stats.completed++; saveStats(); checkAchProgress();
+    if (state.levelDeaths === 0) { stats.perfect++; saveStats(); giveAch('perfect'); }
+    if (state.endlessDiffKey === 'impos' && state.endlessLevel >= 5) { stats.imposWins++; saveStats(); checkAchProgress(); }
+    state.endlessLevel++; loadEndlessLevel(); return;
+  }
+  if (state.doorIsBoss) {
+    stats.completed++; stats.bossKills++; saveStats(); checkAchProgress();
+    if (state.levelDeaths === 0) { stats.perfect++; saveStats(); giveAch('perfect'); }
+    state.worldProgress[state.worldIndex] = Math.max(state.worldProgress[state.worldIndex], 17);
+    if (state.worldIndex === 0 && state.worldProgress[0] >= 17) { stats.worldsCleared++; saveStats(); checkAchProgress(); }
+    showHub(); return;
+  }
+  if (state.doorIsSecret) { stats.completed++; saveStats(); checkAchProgress(); showHub(); return; }
+  if (state.stageIndex < 5) { state.stageIndex++; loadStage(); return; }
+  stats.completed++; saveStats(); checkAchProgress();
+  if (state.levelDeaths === 0) { stats.perfect++; saveStats(); giveAch('perfect'); }
+  const dn = state.doorIndex + 1;
+  if (dn >= state.worldProgress[state.worldIndex]) state.worldProgress[state.worldIndex] = Math.min(17, dn + 1);
+  if (dn === 16) state.worldProgress[state.worldIndex] = 17;
+  showHub();
+}
+function showCustomWinScreen() {
+  state.screen = 'dead';
+  deathTitle.textContent = 'GESCHAFFT!';
+  deathTitle.classList.add('win');
+  deathSubtitle.textContent = state.customMode === 'test' ? 'Test erfolgreich!' : `Custom: ${state.customLevelName}`;
+  deathStats.innerHTML = `Zeit: <b>${state.time.toFixed(1)}s</b> · Versuche: <b>${state.levelDeaths}</b>`;
+  if (state.customMode === 'test') {
+    deathRetryBtn.textContent = 'WEITER BEARBEITEN';
+    deathRetryBtn.onclick = () => { deathScreen.classList.add('hidden'); deathTitle.classList.remove('win'); openEditor(true); };
+    deathMenuBtn.textContent = 'SPEICHERN & ZURÜCK';
+    deathMenuBtn.onclick = () => { deathScreen.classList.add('hidden'); deathTitle.classList.remove('win'); saveEditorSilent(); closeEditor(); showCustomPanel(); };
+  } else {
+    deathRetryBtn.textContent = 'NOCHMAL';
+    deathRetryBtn.onclick = () => { deathScreen.classList.add('hidden'); deathTitle.classList.remove('win'); playCustomLevel(state.customLevelIdx); };
+    deathMenuBtn.textContent = 'ZURÜCK';
+    deathMenuBtn.onclick = () => { deathScreen.classList.add('hidden'); deathTitle.classList.remove('win'); showCustomPanel(); };
+  }
+  deathScreen.classList.remove('hidden');
+  setTopButtons(true, 'dead');
+}
+function showMenu() {
+  state.screen = 'menu';
+  deathScreen.classList.add('hidden'); deathTitle.classList.remove('win');
+  achPanel.classList.add('hidden'); shopPanel.classList.add('hidden');
+  customPanel.classList.add('hidden'); importPanel.classList.add('hidden'); exportPanel.classList.add('hidden');
+  editorBar.classList.add('hidden'); editorBottom.classList.add('hidden');
+  overlay.classList.remove('hidden');
+  actionBtn.style.display = 'none';
+  hudLevel.textContent = 'PARKOUR'; hudDiff.textContent = '';
+  setTopButtons(false, 'menu');
+  state.lan.active = false;
+  newMechBanner.classList.remove('show');
+  touchControls.classList.remove('hidden');
+}
+function showHub() {
+  state.screen = 'hub'; hubClickLock = 0; buildHub();
+  THEME = WORLD_THEMES[state.worldIndex];
+  document.body.style.background = THEME.hubBgOuter;
+  canvas.style.background = THEME.hubBgOuter;
+  overlay.classList.add('hidden'); deathScreen.classList.add('hidden');
+  setTopButtons(true, 'hub'); touchControls.classList.remove('hidden');
+  updateHUD();
+}
+function updateHUD() {
+  if (state.screen === 'hub') {
+    const w = WORLD_THEMES[state.worldIndex];
+    const completed = Math.min(16, state.worldProgress[state.worldIndex] - 1);
+    hudLevel.textContent = `${w.name} · Karte · ${completed}/16`;
+    hudDiff.textContent = `🔑 ${state.keysCollected[state.worldIndex]}/5`;
+    return;
+  }
+  if (state.gameMode === 'custom') { hudLevel.textContent = `CUSTOM · ${state.customLevelName}`; hudDiff.textContent = ''; return; }
+  if (state.gameMode === 'endless') { hudLevel.textContent = `ENDLOS · ${ENDLESS_DIFFS[state.endlessDiffKey].name} · Level ${state.endlessLevel}`; hudDiff.textContent = ''; return; }
+  if (state.gameMode === 'lan') { hudLevel.textContent = `LAN · Raum ${state.lan.code}`; hudDiff.textContent = ''; return; }
+  if (state.doorIsBoss) { hudLevel.textContent = `${THEME.name} · BOSS`; hudDiff.textContent = state.boss ? `HP ${state.boss.hp}/${state.boss.maxHp}` : ''; return; }
+  if (state.doorIsSecret) { hudLevel.textContent = `${THEME.name} · GEHEIM · Stage ${state.stageIndex}/5`; hudDiff.textContent = ''; return; }
+  hudLevel.textContent = `${THEME.name} · Tür ${state.doorIndex + 1} · Stage ${state.stageIndex}/5`;
+  hudDiff.textContent = '';
+}
+function setTopButtons(show, mode) {
+  Object.values(topButtons).forEach(b => b.classList.toggle('hidden', !show));
+  if (!show) return;
+  topButtons.hub.classList.toggle('hidden', mode === 'hub');
+  topButtons.restart.classList.toggle('hidden', mode !== 'playing' && mode !== 'editor');
+  topButtons.menu.classList.remove('hidden');
+}
+
+// ============================================================
+// MENU
+// ============================================================
+document.querySelectorAll('[data-mode]').forEach(btn => {
+  const handler = (e) => {
+    e.preventDefault(); e.stopPropagation();
+    const mode = btn.dataset.mode;
+    if (mode === 'world') startWorld(parseInt(btn.dataset.world, 10));
+    else if (mode === 'endless') startEndless(btn.dataset.diff);
+    else if (mode === 'lan') openLanPanel();
+  };
+  btn.addEventListener('click', handler);
+  btn.addEventListener('touchend', handler, { passive: false });
+});
+topButtons.menu.addEventListener('click', (e) => { e.preventDefault(); if (state.screen === 'editor') closeEditor(); else showMenu(); });
+topButtons.hub.addEventListener('click', (e) => { e.preventDefault(); if (state.gameMode !== 'custom') showHub(); });
+topButtons.restart.addEventListener('click', (e) => { e.preventDefault(); restartStage(); });
+
+// ============================================================
+// ACHIEVEMENTS / SHOP PANELS
+// ============================================================
+document.getElementById('btn-ach').addEventListener('click', () => { renderAchPanel(); achPanel.classList.remove('hidden'); });
+document.getElementById('ach-close').addEventListener('click', () => achPanel.classList.add('hidden'));
+document.getElementById('btn-shop').addEventListener('click', () => shopPanel.classList.remove('hidden'));
+document.getElementById('shop-close').addEventListener('click', () => shopPanel.classList.add('hidden'));
+function renderAchPanel() {
+  achList.innerHTML = '';
+  let unlockedCount = 0;
+  for (const a of ACHIEVEMENTS) {
+    const unlocked = hasAch(a.id);
+    if (unlocked) unlockedCount++;
+    const row = document.createElement('div');
+    row.className = 'ach-row ' + (unlocked ? 'unlocked' : 'locked');
+    row.innerHTML = `<div class="ach-icon">${unlocked ? a.icon : '🔒'}</div><div><div class="ach-name">${unlocked ? a.name : '???'}</div><div class="ach-desc">${unlocked ? a.desc : 'Noch nicht freigeschaltet'}</div></div>`;
+    achList.appendChild(row);
+  }
+  achProgress.textContent = `${unlockedCount} / ${ACHIEVEMENTS.length} freigeschaltet`;
+}
+
+// ============================================================
+// CUSTOM PANEL
+// ============================================================
+document.getElementById('btn-custom').addEventListener('click', showCustomPanel);
+document.getElementById('custom-close').addEventListener('click', hideCustomPanel);
+document.getElementById('custom-new').addEventListener('click', () => openEditor(false));
+document.getElementById('custom-import-btn').addEventListener('click', () => { customPanel.classList.add('hidden'); importPanel.classList.remove('hidden'); document.getElementById('import-code').value = ''; document.getElementById('import-status').textContent = ''; });
+document.getElementById('import-close').addEventListener('click', () => { importPanel.classList.add('hidden'); showCustomPanel(); });
+document.getElementById('export-close').addEventListener('click', () => { exportPanel.classList.add('hidden'); showCustomPanel(); });
+
+function showCustomPanel() {
+  state.screen = 'custom';
+  overlay.classList.add('hidden');
+  deathScreen.classList.add('hidden');
+  achPanel.classList.add('hidden');
+  shopPanel.classList.add('hidden');
+  customPanel.classList.remove('hidden');
+  touchControls.classList.add('hidden');
+  editorBar.classList.add('hidden');
+  editorBottom.classList.add('hidden');
+  renderLibrary();
+  setTopButtons(false, 'custom');
+}
+function hideCustomPanel() { customPanel.classList.add('hidden'); showMenu(); }
+function renderLibrary() {
+  const levels = getCustomLevels();
+  customList.innerHTML = '';
+  if (levels.length === 0) {
+    customList.innerHTML = '<div class="empty-msg">Noch keine eigenen Level.<br>Erstelle dein erstes oder importiere einen Code!</div>';
+    return;
+  }
+  levels.forEach((lvl, idx) => {
+    const row = document.createElement('div');
+    row.className = 'custom-row';
+    row.innerHTML = `
+      <div class="custom-row-name">${escapeHtml(lvl.name)}</div>
+      <div class="custom-row-meta">${lvl.platforms.length} Blöcke · ${lvl.hazards.length} Fallen</div>
+      <div class="custom-row-actions">
+        <button class="cr-btn play" title="Spielen">▶</button>
+        <button class="cr-btn edit" title="Bearbeiten">✏️</button>
+        <button class="cr-btn export" title="Teilen">📤</button>
+        <button class="cr-btn delete" title="Löschen">🗑</button>
+      </div>
+    `;
+    row.querySelector('.cr-btn.play').onclick = () => playCustomLevel(idx);
+    row.querySelector('.cr-btn.edit').onclick = () => editCustomLevel(idx);
+    row.querySelector('.cr-btn.export').onclick = () => exportCustomLevel(idx);
+    row.querySelector('.cr-btn.delete').onclick = () => {
+      if (confirm('Level "' + lvl.name + '" wirklich löschen?')) {
+        const ls = getCustomLevels(); ls.splice(idx, 1); saveCustomLevels(ls); renderLibrary();
+      }
+    };
+    customList.appendChild(row);
+  });
+}
+function escapeHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+// ============================================================
+// EDITOR
+// ============================================================
+function openEditor(keepState) {
+  state.screen = 'editor';
+  overlay.classList.add('hidden');
+  customPanel.classList.add('hidden');
+  deathScreen.classList.add('hidden');
+  editorBar.classList.remove('hidden');
+  editorBottom.classList.remove('hidden');
+  touchControls.classList.add('hidden');
+  editor.active = true;
+  if (!keepState && !editor.editingId) {
+    // New level - reset defaults
+    editor.levelName = 'Mein Level';
+    editor.platforms = [{ x:0, y:WORLD_H - 110, w:180, h:110 }, { x:WORLD_W - 180, y:WORLD_H - 110, w:180, h:110 }];
+    editor.hazards = [];
+    editor.playerStart = { x: 60, y: WORLD_H - 110 - 28 };
+    editor.portal = { x: WORLD_W - 140, y: WORLD_H - 110 - 64, w: 46, h:64 };
+  }
+  editorNameInput.value = editor.levelName;
+  setEditorTool('platform');
+  THEME = WORLD_THEMES[0];
+  document.body.style.background = THEME.bg;
+  canvas.style.background = THEME.bg;
+  setTopButtons(true, 'editor');
+  resize();
+}
+function closeEditor() {
+  state.screen = 'custom';
+  editor.active = false;
+  editorBar.classList.add('hidden');
+  editorBottom.classList.add('hidden');
+  editor.drag = null;
+  editor.editingId = null;
+  THEME = WORLD_THEMES[0];
+  document.body.style.background = '#1e0505';
+  canvas.style.background = '#1e0505';
+  showCustomPanel();
+}
+function setEditorTool(tool) {
+  editor.tool = tool;
+  document.querySelectorAll('.tool-btn').forEach(b => b.classList.toggle('active', b.dataset.tool === tool));
+  const hints = {
+    platform: 'Klicke & ziehe, um einen Block zu zeichnen',
+    spike: 'Klicke auf eine Stelle für einen Stachel',
+    saw: 'Klicke auf eine Stelle für ein Sägeblatt',
+    player: 'Klicke, um den Start-Punkt zu setzen',
+    portal: 'Klicke, um das Ziel-Portal zu setzen',
+    erase: 'Klicke auf ein Objekt, um es zu löschen',
+  };
+  editorHint.textContent = hints[tool] || '';
+}
+document.querySelectorAll('.tool-btn').forEach(btn => {
+  btn.addEventListener('click', (e) => { e.preventDefault(); setEditorTool(btn.dataset.tool); });
+});
+editorNameInput.addEventListener('input', () => { editor.levelName = editorNameInput.value || 'Unbenannt'; });
+
+document.getElementById('editor-back').addEventListener('click', () => {
+  if (confirm('Änderungen verwerfen? (Nicht gespeicherte Änderungen gehen verloren!)')) closeEditor();
+});
+document.getElementById('editor-clear').addEventListener('click', () => {
+  if (!confirm('Alle Blöcke und Fallen löschen?')) return;
+  editor.platforms = []; editor.hazards = [];
+});
+document.getElementById('editor-save').addEventListener('click', () => {
+  saveEditor();
+  showSimpleToast('💾', 'Level gespeichert!');
+});
+document.getElementById('editor-test').addEventListener('click', () => {
+  saveEditorSilent();
+  testEditorLevel();
+});
+document.getElementById('editor-export').addEventListener('click', () => {
+  saveEditorSilent();
+  const lvl = getCustomLevels().find(l => l.id === editor.editingId) || getCustomLevels()[getCustomLevels().length - 1];
+  if (lvl) showExportPanel(lvl);
+});
+function saveEditor() {
+  const name = (editorNameInput.value || 'Unbenannt').trim() || 'Unbenannt';
+  editor.levelName = name;
+  const levels = getCustomLevels();
+  if (editor.editingId) {
+    const idx = levels.findIndex(l => l.id === editor.editingId);
+    if (idx >= 0) {
+      levels[idx] = { ...levels[idx], name, platforms: JSON.parse(JSON.stringify(editor.platforms)), hazards: JSON.parse(JSON.stringify(editor.hazards)), playerStart: { ...editor.playerStart }, portal: { ...editor.portal } };
+    } else {
+      levels.push({ id: editor.editingId, name, author: 'Du', created: Date.now(), platforms: JSON.parse(JSON.stringify(editor.platforms)), hazards: JSON.parse(JSON.stringify(editor.hazards)), playerStart: { ...editor.playerStart }, portal: { ...editor.portal } });
+    }
+  } else {
+    const newId = 'lvl_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+    levels.push({ id: newId, name, author: 'Du', created: Date.now(), platforms: JSON.parse(JSON.stringify(editor.platforms)), hazards: JSON.parse(JSON.stringify(editor.hazards)), playerStart: { ...editor.playerStart }, portal: { ...editor.portal } });
+    editor.editingId = newId;
+    if (stats.customCreated === 0) { stats.customCreated = 1; saveStats(); checkAchProgress(); }
+  }
+  saveCustomLevels(levels);
+}
+function saveEditorSilent() { saveEditor(); }
+function editCustomLevel(idx) {
+  const levels = getCustomLevels();
+  const lvl = levels[idx];
+  editor.editingId = lvl.id;
+  editor.levelName = lvl.name;
+  editor.platforms = JSON.parse(JSON.stringify(lvl.platforms));
+  editor.hazards = JSON.parse(JSON.stringify(lvl.hazards));
+  editor.playerStart = { ...lvl.playerStart };
+  editor.portal = { ...lvl.portal };
+  openEditor(true);
+}
+function testEditorLevel() {
+  state.gameMode = 'custom';
+  state.customMode = 'test';
+  state.customFrom = 'editor';
+  state.customLevelName = editor.levelName;
+  loadCustomLevelForPlay(editor.platforms, editor.hazards, editor.playerStart, editor.portal);
+}
+function replayCustomTest() {
+  loadCustomLevelForPlay(editor.platforms, editor.hazards, editor.playerStart, editor.portal);
+}
+function playCustomLevel(idx) {
+  const levels = getCustomLevels();
+  const lvl = levels[idx];
+  if (!lvl) return;
+  state.gameMode = 'custom';
+  state.customMode = 'play';
+  state.customFrom = 'library';
+  state.customLevelIdx = idx;
+  state.customLevelName = lvl.name;
+  loadCustomLevelForPlay(lvl.platforms, lvl.hazards, lvl.playerStart, lvl.portal);
+}
+function loadCustomLevelForPlay(platformsData, hazardsData, playerStart, portalData) {
+  resize();
+  state.platforms = platformsData.map(p => ({ x:p.x, y:p.y, w:p.w, h:p.h, moving:false, baseX:p.x, baseY:p.y, dx:0, dy:0, phase:0, speed:0, crumble:false, crumbleTimer:0, crumbleBroken:false }));
+  state.hazards = hazardsData.map(h => {
+    if (h.type === 'spike') return { type:'spike', x:h.x, y:h.y, w:h.w, h:h.h, popUpActive: true };
+    if (h.type === 'saw') return { type:'saw', x:h.x, y:h.y, r:h.r, baseX:h.x, baseY:h.y, moveRange:h.moveRange||0, moveSpeed:h.moveSpeed||0, phase:h.phase||0, horizontal:h.horizontal !== false };
+    return h;
+  });
+  state.portal = { ...portalData };
+  state.startPos = { x: playerStart.x, y: playerStart.y };
+  state.groundY = WORLD_H - 110;
+  state.lavaY = WORLD_H - 70;
+  state.keyEntity = null; state.boss = null;
+  state.projectileInterval = 0; state.projectileTimer = 0;
+  state.levelDeaths = 0;
+  THEME = WORLD_THEMES[0];
+  document.body.style.background = THEME.bg;
+  canvas.style.background = THEME.bg;
+  resetPlayer();
+  state.screen = 'playing';
+  state.time = 0; state.shake = 0; state.portalTransition = null;
+  keys.jumpPressed = false; state.player.particles = [];
+  overlay.classList.add('hidden');
+  deathScreen.classList.add('hidden');
+  editorBar.classList.add('hidden');
+  editorBottom.classList.add('hidden');
+  touchControls.classList.remove('hidden');
+  setTopButtons(true, 'playing');
+  updateHUD();
+}
+
+// ============================================================
+// EXPORT / IMPORT
+// ============================================================
+function exportCustomLevel(idx) {
+  const levels = getCustomLevels();
+  const lvl = levels[idx];
+  if (lvl) showExportPanel(lvl);
+}
+function showExportPanel(lvl) {
+  const code = encodeCustomLevel(lvl);
+  const url = location.href.split('#')[0] + '#custom=' + code;
+  document.getElementById('export-code').value = code;
+  document.getElementById('export-url').value = url;
+  document.getElementById('export-panel').classList.remove('hidden');
+  customPanel.classList.add('hidden');
+  document.getElementById('export-copy-code').onclick = () => {
+    navigator.clipboard?.writeText(code).then(() => showSimpleToast('📋', 'Code kopiert!')).catch(() => {});
+    document.getElementById('export-code').select(); document.execCommand?.('copy');
+  };
+  document.getElementById('export-copy-url').onclick = () => {
+    navigator.clipboard?.writeText(url).then(() => showSimpleToast('🔗', 'URL kopiert!')).catch(() => {});
+    document.getElementById('export-url').select(); document.execCommand?.('copy');
+  };
+}
+document.getElementById('import-confirm').addEventListener('click', () => {
+  const code = document.getElementById('import-code').value.trim();
+  const status = document.getElementById('import-status');
+  if (!code) { status.textContent = '❌ Bitte Code eingeben'; status.style.color = '#ff5555'; return; }
+  const lvl = decodeCustomLevel(code);
+  if (!lvl) { status.textContent = '❌ Ungültiger Code'; status.style.color = '#ff5555'; return; }
+  const levels = getCustomLevels();
+  levels.push(lvl);
+  saveCustomLevels(levels);
+  status.textContent = '✓ Importiert: ' + lvl.name; status.style.color = '#7ad87a';
+  setTimeout(() => {
+    document.getElementById('import-panel').classList.add('hidden');
+    showCustomPanel();
+  }, 900);
+});
+function checkURLForCustom() {
+  const hash = location.hash || '';
+  if (hash.startsWith('#custom=')) {
+    const code = hash.slice(8);
+    const lvl = decodeCustomLevel(code);
+    if (lvl) {
+      const levels = getCustomLevels();
+      levels.push(lvl);
+      saveCustomLevels(levels);
+      try { history.replaceState(null, '', location.pathname + location.search); } catch(e) {}
+      setTimeout(() => {
+        showSimpleToast('📥', 'Custom Level: ' + lvl.name);
+        showCustomPanel();
+      }, 400);
+    }
+  }
+}
+
+// ============================================================
+// HUB-KLICK
+// ============================================================
+function handleHubPointer(clientX, clientY) {
+  if (state.screen !== 'hub') return;
+  const { x: worldX, y: worldY } = screenToWorld(clientX, clientY);
+  const HIT = 44;
+  for (const node of state.hubNodes) {
+    if (worldX >= node.x - HIT && worldX <= node.x + node.w + HIT && worldY >= node.y - HIT && worldY <= node.y + node.h + HIT) {
+      if (node.type === 'info') return;
+      if (node.locked) return;
+      if (node.type === 'normal') {
+        state.doorIndex = node.number - 1; state.doorIsBoss = false; state.doorIsSecret = false;
+        state.stageIndex = 1; state.attempts = 0; loadStage();
+      } else if (node.type === 'boss') {
+        state.doorIndex = 16; state.doorIsBoss = true; state.doorIsSecret = false;
+        state.stageIndex = 1; state.attempts = 0; loadStage();
+      } else if (node.type === 'secret') {
+        state.doorIndex = 17; state.doorIsBoss = false; state.doorIsSecret = true;
+        state.stageIndex = 1; state.attempts = 0; loadStage();
+      }
+      return;
+    }
+  }
+}
+function hubClickHandler(clientX, clientY) {
+  if (state.screen !== 'hub') return;
+  const now = performance.now();
+  if (now - hubClickLock < 180) return;
+  hubClickLock = now;
+  handleHubPointer(clientX, clientY);
+}
+
+// ============================================================
+// EDITOR POINTER HANDLING
+// ============================================================
+function editorDown(clientX, clientY) {
+  const { x, y } = screenToWorld(clientX, clientY);
+  const sx = snapG(x), sy = snapG(y);
+  if (editor.tool === 'platform') {
+    editor.drag = { x1: sx, y1: sy, x2: sx + EDITOR_GRID, y2: sy + EDITOR_GRID };
+  } else if (editor.tool === 'spike') {
+    editor.hazards.push({ type: 'spike', x: sx, y: sy, w: 40, h: 10 });
+  } else if (editor.tool === 'saw') {
+    editor.hazards.push({ type: 'saw', x: sx, y: sy, r: 14, baseX: sx, baseY: sy, moveRange: 0, moveSpeed: 0, phase: 0, horizontal: true });
+  } else if (editor.tool === 'player') {
+    editor.playerStart = { x: sx, y: sy - PLAYER_H };
+  } else if (editor.tool === 'portal') {
+    editor.portal = { x: sx - 23, y: sy - 64, w: 46, h: 64 };
+  } else if (editor.tool === 'erase') {
+    eraseAtEditor(sx, sy);
+  }
+}
+function editorMove(clientX, clientY) {
+  if (!editor.drag) return;
+  const { x, y } = screenToWorld(clientX, clientY);
+  editor.drag.x2 = snapG(x);
+  editor.drag.y2 = snapG(y);
+}
+function editorUp() {
+  if (!editor.drag) return;
+  const { x1, y1, x2, y2 } = editor.drag;
+  const px = Math.min(x1, x2), py = Math.min(y1, y2);
+  const pw = Math.max(EDITOR_GRID, Math.abs(x2 - x1));
+  const ph = Math.max(EDITOR_GRID, Math.abs(y2 - y1));
+  editor.platforms.push({ x: px, y: py, w: pw, h: ph });
+  editor.drag = null;
+}
+function eraseAtEditor(sx, sy) {
+  editor.hazards = editor.hazards.filter(h => {
+    if (h.type === 'spike') {
+      return !(sx >= h.x - 20 && sx <= h.x + h.w + 20 && sy >= h.y - 20 && sy <= h.y + h.h + 20);
+    }
+    if (h.type === 'saw') {
+      const dx = sx - h.x, dy = sy - h.y;
+      return !(dx*dx + dy*dy < (h.r + 20) * (h.r + 20));
+    }
+    return true;
+  });
+  editor.platforms = editor.platforms.filter(p => {
+    return !(sx >= p.x && sx <= p.x + p.w && sy >= p.y && sy <= p.y + p.h);
+  });
+}
+
+// Unified pointer handlers
+canvas.addEventListener('pointerdown', (e) => {
+  if (state.screen === 'hub') {
+    e.preventDefault();
+    hubClickHandler(e.clientX, e.clientY);
+  } else if (state.screen === 'editor') {
+    e.preventDefault();
+    editorDown(e.clientX, e.clientY);
+  }
+}, { passive: false });
+canvas.addEventListener('click', (e) => {
+  if (state.screen === 'hub') hubClickHandler(e.clientX, e.clientY);
+});
+canvas.addEventListener('touchend', (e) => {
+  if (state.screen === 'hub') {
+    const t = e.changedTouches[0]; if (!t) return;
+    e.preventDefault(); hubClickHandler(t.clientX, t.clientY);
+  }
+}, { passive: false });
+window.addEventListener('pointermove', (e) => {
+  if (state.screen === 'editor') editorMove(e.clientX, e.clientY);
+});
+window.addEventListener('pointerup', () => {
+  if (state.screen === 'editor') editorUp();
+});
+window.addEventListener('pointercancel', () => {
+  if (state.screen === 'editor') { editor.drag = null; }
+});
+
+// ============================================================
+// LAN
+// ============================================================
+function openLanPanel() { lanPanel.classList.add('show'); lanStatus.textContent = 'Status: bereit'; }
+document.getElementById('lan-close').addEventListener('click', () => lanPanel.classList.remove('show'));
+let lanChannel = null;
+function startLanMultiplayer(code, isHost) {
+  try {
+    lanChannel = new BroadcastChannel('parkour-lan-' + code);
+    state.lan.active = true; state.lan.isHost = isHost; state.lan.code = code;
+    lanStatus.textContent = 'Verbunden! Raum: ' + code;
+    lanChannel.onmessage = (e) => {
+      if (e.data.type === 'state') {
+        state.lan.remotePlayer.x = e.data.x; state.lan.remotePlayer.y = e.data.y;
+        state.lan.remotePlayer.vx = e.data.vx; state.lan.remotePlayer.vy = e.data.vy;
+        state.lan.remotePlayer.facing = e.data.facing; state.lan.remotePlayer.animTime = e.data.animTime;
+        state.lan.remotePlayer.onGround = e.data.onGround;
+      }
+    };
+    setTimeout(() => {
+      lanPanel.classList.remove('show');
+      state.gameMode = 'lan'; state.endlessDiffKey = 'easy'; state.endlessLevel = 1;
+      state.worldIndex = 0; THEME = WORLD_THEMES[0];
+      document.body.style.background = THEME.bg; canvas.style.background = THEME.bg;
+      loadEndlessLevel();
+    }, 350);
+  } catch (err) { lanStatus.textContent = 'Fehler: ' + err.message; }
+}
+document.getElementById('lan-host').addEventListener('click', () => startLanMultiplayer((lanCodeInput.value || '1234').trim(), true));
+document.getElementById('lan-join').addEventListener('click', () => startLanMultiplayer((lanCodeInput.value || '1234').trim(), false));
+function sendLanInput() {
+  if (!lanChannel) return;
+  try { lanChannel.postMessage({ type:'input', keys:{ left:keys.left, right:keys.right, jump:keys.jump } }); } catch(e){}
+}
+function sendLanState() {
+  if (!lanChannel) return;
+  try {
+    const p = state.player;
+    lanChannel.postMessage({ type:'state', x:p.x, y:p.y, vx:p.vx, vy:p.vy, facing:p.facing, animTime:p.animTime, onGround:p.onGround });
+  } catch(e){}
+}
+
+// ============================================================
+// UPDATE
+// ============================================================
+function update(dt) {
+  state.time += dt;
+  state.lavaScroll = (state.lavaScroll + dt * 30) % 40;
+  state.hubTime += dt;
+  updateBanner(dt);
+  if (state.screen === 'dead') { if (state.shake > 0) state.shake -= dt; return; }
+  if (state.screen === 'menu' || state.screen === 'hub' || state.screen === 'editor' || state.screen === 'custom') return;
+  if (state.screen === 'win') return;
+  if (state.screen === 'portal') {
+    const tr = state.portalTransition;
+    if (tr) {
+      tr.t += dt;
+      const k = Math.min(tr.t / tr.duration, 1);
+      const p = state.player, po = state.portal;
+      if (po) {
+        const tx = po.x + po.w/2 - PLAYER_W/2, ty = po.y + po.h/2 - PLAYER_H/2;
+        p.x += (tx - p.x) * Math.min(k*3, 1); p.y += (ty - p.y) * Math.min(k*3, 1);
+        p.portalShrink = 1 - k * 0.95;
+      }
+      if (k >= 1) finishPortalTransition();
+    }
+    return;
+  }
+  if (state.screen !== 'playing') return;
+  const p = state.player;
+  if (p.jumpBuffer > 0) p.jumpBuffer -= dt;
+  if (p.coyoteTimer > 0) p.coyoteTimer -= dt;
+  if (p.dead) {
+    p.deadTimer += dt;
+    for (const pt of p.particles) { pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 600 * dt; pt.life -= dt; }
+    p.particles = p.particles.filter(pt => pt.life > 0);
+    state.shake = Math.max(0, state.shake - dt);
+    if (p.deadTimer > 0.5) onPlayerDeathEnd();
+    return;
+  }
+  if (state.projectileInterval > 0 && state.gameMode === 'endless') {
+    state.projectileTimer -= dt;
+    if (state.projectileTimer <= 0) {
+      state.projectileTimer = state.projectileInterval;
+      const speed = 220 + state.endlessProg * 200;
+      state.hazards.push({ type:'projectile', x: WORLD_W + 40, y: 120 + Math.random() * (WORLD_H - 320), vx: -speed, r: 12, spin: Math.random() * Math.PI * 2 });
+    }
+  }
+  for (const plat of state.platforms) {
+    if (plat.moving) {
+      const t = state.time * (plat.speed / 60);
+      plat.x = plat.baseX + Math.sin(t + plat.phase) * plat.dx;
+      plat.y = plat.baseY + Math.sin(t + plat.phase) * plat.dy;
+    }
+    if (plat.crumble && !plat.crumbleBroken) {
+      const onPlat = p.onGround && Math.abs((p.y + PLAYER_H) - plat.y) < 4 && p.x + PLAYER_W > plat.x && p.x < plat.x + plat.w;
+      if (onPlat) plat.crumbleTimer += dt;
+      if (plat.crumbleTimer > 0.35) plat.crumbleBroken = true;
+    }
+  }
+  for (const h of state.hazards) {
+    if (h.type === 'spike' && h.platform) {
+      h.x = h.platform.x + h.offsetX; h.y = h.platform.y - 10;
+      if (!h.popUpActive) { h.popUpTimer += dt; if (h.popUpTimer > h.popUpDelay) h.popUpActive = true; }
+    } else if (h.type === 'saw') {
+      if (h.horizontal) h.x = h.baseX + Math.sin(state.time * h.moveSpeed + h.phase) * h.moveRange;
+      else h.y = h.baseY + Math.sin(state.time * h.moveSpeed + h.phase) * h.moveRange;
+    } else if (h.type === 'projectile') {
+      h.x += h.vx * dt; h.spin += dt * 8;
+    }
+  }
+  state.hazards = state.hazards.filter(h => !(h.type === 'projectile' && h.x < -60));
+  let dir = 0;
+  if (keys.left) dir -= 1;
+  if (keys.right) dir += 1;
+  if (dir !== 0) p.facing = dir;
+  p.vx = dir * MOVE_SPEED;
+  if (p.jumpBuffer > 0 && (p.onGround || p.coyoteTimer > 0)) {
+    p.vy = JUMP_VEL; p.onGround = false; p.jumpBuffer = 0; p.coyoteTimer = 0;
+    for (let i = 0; i < 5; i++) p.particles.push({ x: p.x + PLAYER_W/2, y: p.y + PLAYER_H, vx: (Math.random()-0.5)*80, vy: -Math.random()*60, life: 0.3, max: 0.3, size: 2 + Math.random()*2 });
+  }
+  keys.jumpPressed = false;
+  p.vy += GRAVITY * dt;
+  if (p.vy > MAX_FALL) p.vy = MAX_FALL;
+  p.x += p.vx * dt;
+  p.x = Math.max(0, Math.min(WORLD_W - PLAYER_W, p.x));
+  const prevY = p.y;
+  p.y += p.vy * dt;
+  const wasOnGroundBefore = p.onGround;
+  p.onGround = false;
+  for (const plat of state.platforms) {
+    if (plat.crumbleBroken) continue;
+    if (p.x + PLAYER_W > plat.x && p.x < plat.x + plat.w) {
+      if (p.vy >= 0 && prevY + PLAYER_H <= plat.y + 2 && p.y + PLAYER_H >= plat.y) {
+        p.y = plat.y - PLAYER_H; p.vy = 0; p.onGround = true;
+      }
+    }
+  }
+  if (wasOnGroundBefore && !p.onGround && p.vy >= 0) p.coyoteTimer = COYOTE_TIME;
+  if (p.onGround) p.coyoteTimer = 0;
+  if (p.onGround && Math.abs(p.vx) > 10) p.animTime += dt * 12;
+  else if (!p.onGround) p.animTime = 0;
+  for (const pt of p.particles) { pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt; }
+  p.particles = p.particles.filter(pt => pt.life > 0);
+  if (p.y > state.lavaY - 4) { failPlayer(); return; }
+  for (const h of state.hazards) {
+    if (h.type === 'spike' || h.type === 'lavaSpikes') {
+      if (h.type === 'spike' && !h.popUpActive) continue;
+      if (p.x + PLAYER_W > h.x + 3 && p.x < h.x + h.w - 3 && p.y + PLAYER_H > h.y + 2 && p.y < h.y + h.h) { failPlayer(); return; }
+    } else if (h.type === 'saw') {
+      const cx = Math.max(p.x, Math.min(h.x, p.x + PLAYER_W));
+      const cy = Math.max(p.y, Math.min(h.y, p.y + PLAYER_H));
+      const dx = h.x - cx, dy = h.y - cy;
+      if (dx*dx + dy*dy < (h.r - 2) * (h.r - 2)) { failPlayer(); return; }
+    } else if (h.type === 'projectile') {
+      const pcx = p.x + PLAYER_W/2, pcy = p.y + PLAYER_H/2;
+      const dx = h.x - pcx, dy = h.y - pcy;
+      if (dx*dx + dy*dy < (h.r + 9) * (h.r + 9)) { failPlayer(); return; }
+    }
+  }
+  if (state.keyEntity && !state.keyEntity.collected) {
+    const k = state.keyEntity;
+    if (p.x + PLAYER_W > k.x && p.x < k.x + k.w && p.y + PLAYER_H > k.y && p.y < k.y + k.h) {
+      k.collected = true; stats.keysTotal++; saveStats(); checkAchProgress();
+      if (state.keysCollected[state.worldIndex] < 5) {
+        state.keysCollected[state.worldIndex]++;
+        if (state.keysCollected[state.worldIndex] >= 5) state.secretUnlocked[state.worldIndex] = true;
+      }
+    }
+  }
+  if (state.boss && !state.boss.dead) {
+    updateBoss(dt);
+    if (p.x + PLAYER_W > state.boss.x && p.x < state.boss.x + state.boss.w && p.y + PLAYER_H > state.boss.y && p.y < state.boss.y + state.boss.h) { failPlayer(); return; }
+  }
+  if (state.portal) {
+    const po = state.portal;
+    if (p.x + PLAYER_W > po.x + 4 && p.x < po.x + po.w - 4 && p.y + PLAYER_H > po.y + 4 && p.y < po.y + po.h) { startPortalTransition(); return; }
+  }
+  if (state.shake > 0) state.shake -= dt;
+  if (state.lan.active) sendLanState();
+}
+function updateBoss(dt) {
+  const b = state.boss;
+  b.x += b.dir * 80 * dt;
+  if (b.x < 300) b.dir = 1;
+  if (b.x > WORLD_W - 400) b.dir = -1;
+  b.shootTimer -= dt;
+  if (b.shootTimer <= 0) {
+    b.shootTimer = 1.5 - (b.maxHp - b.hp) * 0.02;
+    const dx = state.player.x - b.x, dy = state.player.y - b.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    state.hazards.push({ type:'saw', x:b.x + b.w/2, y:b.y + b.h/2, r:14, baseX:b.x + b.w/2, baseY:b.y + b.h/2, moveRange: 0, moveSpeed: 0, phase: 0, horizontal: true, isBossProj: true, vx: dx/dist * 400, vy: dy/dist * 400 });
+  }
+  for (const h of state.hazards) if (h.isBossProj) { h.x += h.vx * dt; h.y += h.vy * dt; }
+  b.hitFlash = Math.max(0, b.hitFlash - dt);
+}
+
+// ============================================================
+// RENDER
+// ============================================================
+function render() {
+  ctx.fillStyle = THEME.bg;
+  ctx.fillRect(0, 0, VW, VH);
+  if (state.screen === 'menu' || state.screen === 'custom') return;
+  if (state.screen === 'editor') { renderEditor(); return; }
+  if (state.screen === 'hub') { renderHub(); return; }
+  let sx = 0, sy = 0;
+  if (state.shake > 0) {
+    sx = (Math.random()-0.5) * 14 * state.shake * 10;
+    sy = (Math.random()-0.5) * 14 * state.shake * 10;
+  }
+  let camY = 0;
+  if (state.screen === 'portal' && state.portalTransition) {
+    const k = Math.min(state.portalTransition.t / state.portalTransition.duration, 1);
+    camY = Math.sin(k * Math.PI) * 40;
+  }
+  ctx.save();
+  ctx.translate(sx, OFFSET_Y + sy - camY * SCALE);
+  ctx.scale(SCALE, SCALE);
+  ctx.fillStyle = THEME.lava;
+  ctx.fillRect(0, state.lavaY, WORLD_W, WORLD_H - state.lavaY + 200);
+  ctx.fillStyle = THEME.lavaTop;
+  const seg = 40;
+  for (let x = 0; x < WORLD_W; x += seg) {
+    const wave = Math.sin((x + state.lavaScroll * 4) * 0.03) * 4;
+    ctx.fillRect(x, state.lavaY - 4 + wave, seg, 8);
+  }
+  for (const plat of state.platforms) {
+    if (plat.crumbleBroken) {
+      ctx.fillStyle = THEME.blockDark;
+      ctx.globalAlpha = 0.25;
+      ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
+      ctx.globalAlpha = 1;
+    } else {
+      ctx.fillStyle = THEME.block;
+      ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
+      ctx.fillStyle = THEME.blockDark;
+      ctx.fillRect(plat.x, plat.y, plat.w, 4);
+      if (plat.crumble && plat.crumbleTimer > 0) {
+        const wobble = (Math.random() - 0.5) * 2;
+        ctx.fillStyle = THEME.block;
+        ctx.fillRect(plat.x + wobble, plat.y, plat.w, plat.h);
+      }
+    }
+  }
+  for (const h of state.hazards) {
+    if (h.type === 'spike') {
+      if (h.popUpActive) drawSpikes(h.x, h.y, h.w, h.h, false);
+      else drawSpikes(h.x, h.y, h.w, 3, false);
+    } else if (h.type === 'lavaSpikes') drawSpikes(h.x, h.y, h.w, h.h, true);
+  }
+  for (const h of state.hazards) if (h.type === 'saw') drawSaw(h.x, h.y, h.r, state.time * (h.isBossProj ? 8 : h.moveSpeed * 3));
+  for (const h of state.hazards) if (h.type === 'projectile') drawProjectile(h);
+  if (state.keyEntity && !state.keyEntity.collected) drawKey(state.keyEntity);
+  if (state.portal) drawPortal(state.portal.x, state.portal.y, state.portal.w, state.portal.h);
+  if (state.boss) drawBoss(state.boss);
+  if (state.lan.active) drawRemotePlayer(state.lan.remotePlayer);
+  const p = state.player;
+  if (p.dead) {
+    for (const pt of p.particles) { ctx.fillStyle = THEME.player; ctx.globalAlpha = pt.life / pt.max; ctx.fillRect(pt.x - pt.size/2, pt.y - pt.size/2, pt.size, pt.size); }
+    ctx.globalAlpha = 1;
+  } else if (state.screen === 'portal') {
+    ctx.save();
+    const cx = p.x + PLAYER_W/2, cy = p.y + PLAYER_H/2;
+    ctx.translate(cx, cy); ctx.scale(p.portalShrink, p.portalShrink); ctx.translate(-cx, -cy);
+    drawPlayer(p.x, p.y, p);
+    ctx.restore();
+  } else drawPlayer(p.x, p.y, p);
+  for (const pt of p.particles) { if (p.dead) continue; ctx.fillStyle = THEME.player; ctx.globalAlpha = pt.life / pt.max; ctx.fillRect(pt.x - pt.size/2, pt.y - pt.size/2, pt.size, pt.size); }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+// ============================================================
+// EDITOR RENDER
+// ============================================================
+function renderEditor() {
+  const { scale, ox, oy } = getWorldTransform();
+  ctx.save();
+  ctx.translate(ox, oy);
+  ctx.scale(scale, scale);
+  // Background
+  ctx.fillStyle = THEME.bg;
+  ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+  // Lava
+  ctx.fillStyle = THEME.lava;
+  ctx.fillRect(0, WORLD_H - 70, WORLD_W, 70);
+  ctx.fillStyle = THEME.lavaTop;
+  ctx.fillRect(0, WORLD_H - 74, WORLD_W, 8);
+  // Grid
+  ctx.strokeStyle = 'rgba(0,0,0,0.1)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x <= WORLD_W; x += EDITOR_GRID) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, WORLD_H); ctx.stroke();
+  }
+  for (let y = 0; y <= WORLD_H; y += EDITOR_GRID) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(WORLD_W, y); ctx.stroke();
+  }
+  // Platforms
+  for (const p of editor.platforms) {
+    ctx.fillStyle = THEME.block;
+    ctx.fillRect(p.x, p.y, p.w, p.h);
+    ctx.fillStyle = THEME.blockDark;
+    ctx.fillRect(p.x, p.y, p.w, 4);
+  }
+  // Drag preview
+  if (editor.drag) {
+    const { x1, y1, x2, y2 } = editor.drag;
+    const px = Math.min(x1, x2), py = Math.min(y1, y2);
+    const pw = Math.abs(x2 - x1), ph = Math.abs(y2 - y1);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([6, 4]);
+    ctx.strokeRect(px, py, pw, ph);
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(255,255,255,0.15)';
+    ctx.fillRect(px, py, pw, ph);
+  }
+  // Hazards
+  for (const h of editor.hazards) {
+    if (h.type === 'spike') drawSpikes(h.x, h.y, h.w, h.h, false);
+    else if (h.type === 'saw') drawSaw(h.x, h.y, h.r, 0);
+  }
+  // Portal
+  if (editor.portal) drawPortal(editor.portal.x, editor.portal.y, editor.portal.w, editor.portal.h);
+  // Player start
+  if (editor.playerStart) {
+    drawPlayer(editor.playerStart.x, editor.playerStart.y, { onGround: true, vx: 0, animTime: 0, facing: 1 });
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 14px "Courier New", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('START', editor.playerStart.x + 10, editor.playerStart.y - 16);
+  }
+  ctx.restore();
+}
+
+// ============================================================
+// HUB RENDER
+// ============================================================
+function renderHub() {
+  const { scale: mapScale, ox, oy } = getWorldTransform();
+  ctx.save();
+  ctx.translate(ox, oy);
+  ctx.scale(mapScale, mapScale);
+  ctx.fillStyle = THEME.hubBgOuter;
+  ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+  drawJaggedIsland(THEME.hubIslandShadow, 16);
+  drawJaggedIsland(THEME.hubIsland, 0);
+  ctx.strokeStyle = 'rgba(0,0,0,0.08)';
+  ctx.lineWidth = 4;
+  for (let row = 0; row < 3; row++) {
+    ctx.beginPath();
+    const baseY = 260 + row * 130;
+    for (let x = 0; x <= WORLD_W; x += 20) {
+      const y = baseY + Math.sin(x * 0.015 + row * 1.7) * 14;
+      if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  const normalNodes = state.hubNodes.filter(n => n.type === 'normal');
+  ctx.strokeStyle = THEME.hubPath;
+  ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (let i = 0; i < normalNodes.length - 1; i++) {
+    const a = normalNodes[i], b = normalNodes[i+1];
+    const ax = a.x + a.w/2, ay = a.y + a.h + 8;
+    const bx = b.x + b.w/2, by = b.y + b.h + 8;
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    const mx = (ax + bx) / 2, my = Math.max(ay, by) + 28;
+    ctx.quadraticCurveTo(mx, my, bx, by);
+    ctx.stroke();
+  }
+  const bossNode = state.hubNodes.find(n => n.type === 'boss');
+  if (bossNode && normalNodes.length) {
+    const last = normalNodes[normalNodes.length - 1];
+    ctx.beginPath();
+    ctx.moveTo(last.x + last.w/2, last.y + last.h + 8);
+    const mx = (last.x + bossNode.x) / 2, my = Math.max(last.y, bossNode.y) + 40;
+    ctx.quadraticCurveTo(mx, my, bossNode.x + bossNode.w/2, bossNode.y + bossNode.h + 8);
+    ctx.stroke();
+  }
+  const secretNode = state.hubNodes.find(n => n.type === 'secret');
+  if (secretNode && bossNode) {
+    ctx.beginPath();
+    ctx.moveTo(bossNode.x + bossNode.w/2, bossNode.y + bossNode.h + 8);
+    const mx = (bossNode.x + secretNode.x) / 2, my = Math.max(bossNode.y, secretNode.y) + 30;
+    ctx.quadraticCurveTo(mx, my, secretNode.x + secretNode.w/2, secretNode.y + secretNode.h + 8);
+    ctx.stroke();
+  }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = 'bold 46px "Courier New", monospace';
+  ctx.fillStyle = '#b81818';
+  ctx.fillText('PARKOUR', WORLD_W/2 + 4, 60);
+  ctx.fillStyle = '#ffd84a';
+  ctx.fillText('PARKOUR', WORLD_W/2, 56);
+  const pillW = 240, pillH = 28;
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  roundRect(ctx, WORLD_W/2 - pillW/2, 86, pillW, pillH, 6); ctx.fill();
+  ctx.strokeStyle = '#c43020'; ctx.lineWidth = 2;
+  roundRect(ctx, WORLD_W/2 - pillW/2, 86, pillW, pillH, 6); ctx.stroke();
+  ctx.fillStyle = '#b81818';
+  ctx.font = 'bold 14px "Courier New", monospace';
+  ctx.fillText(THEME.name.toUpperCase(), WORLD_W/2, 101);
+  for (const node of state.hubNodes) drawHubDoor(node);
+  const currentDoor = state.hubNodes.find(n => n.current);
+  if (currentDoor) {
+    const bob = Math.sin(state.hubTime * 5) * 3;
+    const cx = currentDoor.x + currentDoor.w / 2, cy = currentDoor.y - 14 + bob;
+    ctx.fillStyle = '#ffe15a'; ctx.strokeStyle = '#4a1a00'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + 10); ctx.lineTo(cx - 10, cy - 4); ctx.lineTo(cx + 10, cy - 4);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  drawSideIcon(24, 130, '☰');
+  drawSideIcon(24, 190, '🔑');
+  if (state.keysCollected[state.worldIndex] > 0) {
+    ctx.fillStyle = '#1a0a04'; ctx.font = 'bold 14px "Courier New", monospace';
+    ctx.textAlign = 'left'; ctx.fillText(String(state.keysCollected[state.worldIndex]), 78, 208);
+  }
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.font = 'bold 13px "Courier New", monospace';
+  ctx.fillText('Tippe auf eine Tür, um sie zu öffnen', WORLD_W/2, WORLD_H - 22);
+  ctx.restore();
+}
+function drawJaggedIsland(color, yOffset) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(0, 175 + yOffset);
+  let x = 0; let up = true;
+  const spikeW = 28;
+  while (x < WORLD_W) {
+    const nextX = x + spikeW / 2;
+    const peakY = (up ? 130 : 160) + yOffset + Math.sin(x * 0.05) * 6;
+    ctx.lineTo(nextX, peakY);
+    x += spikeW / 2;
+    ctx.lineTo(x, 175 + yOffset);
+    up = !up;
+  }
+  ctx.lineTo(WORLD_W, WORLD_H);
+  ctx.lineTo(0, WORLD_H);
+  ctx.closePath();
+  ctx.fill();
+}
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function drawSideIcon(x, y, symbol) {
+  ctx.fillStyle = '#ffd84a';
+  roundRect(ctx, x, y, 40, 40, 6); ctx.fill();
+  ctx.strokeStyle = '#8a5a00'; ctx.lineWidth = 3;
+  roundRect(ctx, x, y, 40, 40, 6); ctx.stroke();
+  ctx.fillStyle = '#4a2a00'; ctx.font = 'bold 20px "Courier New", monospace';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(symbol, x + 20, y + 22);
+}
+function drawHubDoor(node) {
+  const { x, y, w, h, type, locked, done, current } = node;
+  if (type === 'info') {
+    ctx.fillStyle = '#8a7a6a';
+    drawArchDoorShape(x, y, w, h, ctx.fillStyle);
+    ctx.strokeStyle = '#5a4a3a'; ctx.lineWidth = 3;
+    drawArchDoorShape(x, y, w, h, null, true);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 26px "Courier New", monospace';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('∞', x + w/2, y + h/2 + 6);
+    return;
+  }
+  let doorColor, borderColor;
+  if (type === 'boss') { doorColor = locked ? '#5a2a2a' : '#9a1a1a'; borderColor = locked ? '#3a1a1a' : '#ffd84a'; }
+  else if (type === 'secret') { doorColor = locked ? '#4a3a6a' : '#7a4ad8'; borderColor = locked ? '#2a1a4a' : '#ffd84a'; }
+  else {
+    if (done) { doorColor = THEME.hubDoorDone; borderColor = '#2a5a2a'; }
+    else if (current) { doorColor = THEME.hubDoorCurrent; borderColor = '#7a5a00'; }
+    else if (locked) { doorColor = THEME.hubDoorLocked; borderColor = THEME.hubDoorDark; }
+    else { doorColor = THEME.hubDoor; borderColor = THEME.hubDoorDark; }
+  }
+  if (current) {
+    const pulse = (Math.sin(state.hubTime * 4) + 1) * 0.5;
+    ctx.beginPath();
+    ctx.arc(x + w/2, y + h/2, (w/2) * (1.3 + pulse * 0.25), 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,225,90,0.3)'; ctx.fill();
+  }
+  if (type === 'boss' && !locked) {
+    const pulse = (Math.sin(state.hubTime * 5) + 1) * 0.5;
+    ctx.beginPath();
+    ctx.arc(x + w/2, y + h/2, (w/2) * (1.2 + pulse * 0.2), 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,60,60,0.3)'; ctx.fill();
+  }
+  if (type === 'secret' && !locked) {
+    const pulse = (Math.sin(state.hubTime * 5) + 1) * 0.5;
+    ctx.beginPath();
+    ctx.arc(x + w/2, y + h/2, (w/2) * (1.2 + pulse * 0.2), 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(200,130,255,0.35)'; ctx.fill();
+  }
+  ctx.fillStyle = doorColor;
+  drawArchDoorShape(x, y, w, h, doorColor);
+  ctx.strokeStyle = borderColor;
+  ctx.lineWidth = type === 'boss' ? 5 : 4;
+  drawArchDoorShape(x, y, w, h, null, true);
+  if (type === 'boss') {
+    ctx.fillStyle = borderColor;
+    ctx.beginPath(); ctx.moveTo(x + 10, y + 14); ctx.lineTo(x + 2, y - 8); ctx.lineTo(x + 24, y + 6); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x + w - 10, y + 14); ctx.lineTo(x + w - 2, y - 8); ctx.lineTo(x + w - 24, y + 6); ctx.closePath(); ctx.fill();
+  }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (type === 'normal') {
+    if (done) { ctx.fillStyle = '#0a2a0a'; ctx.font = 'bold 26px "Courier New", monospace'; ctx.fillText('✓', x + w/2, y + h/2 + 6); }
+    else if (locked) { ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.font = 'bold 20px "Courier New", monospace'; ctx.fillText(String(node.number), x + w/2, y + h/2 + 6); }
+    else { ctx.fillStyle = '#2a1400'; ctx.font = 'bold 22px "Courier New", monospace'; ctx.fillText(String(node.number), x + w/2, y + h/2 + 6); }
+  } else if (type === 'boss') {
+    ctx.fillStyle = locked ? '#888' : '#fff'; ctx.font = 'bold 20px "Courier New", monospace';
+    ctx.fillText('BOSS', x + w/2, y + h/2 + 6);
+    if (locked) { ctx.font = 'bold 16px "Courier New", monospace'; ctx.fillStyle = '#aaa'; ctx.fillText('🔒', x + w/2, y + h/2 + 28); }
+  } else if (type === 'secret') {
+    ctx.fillStyle = locked ? '#aaa' : '#fff'; ctx.font = 'bold 12px "Courier New", monospace';
+    ctx.fillText('SECRET', x + w/2, y + h/2 + 4);
+    if (locked) { ctx.font = 'bold 16px "Courier New", monospace'; ctx.fillText('🔑', x + w/2, y + h/2 + 24); }
+  }
+}
+function drawArchDoorShape(x, y, w, h, fill, strokeOnly) {
+  const r = w / 2;
+  ctx.beginPath();
+  ctx.moveTo(x, y + h);
+  ctx.lineTo(x, y + r);
+  ctx.arc(x + r, y + r, r, Math.PI, 0, false);
+  ctx.lineTo(x + w, y + h);
+  ctx.lineTo(x + w + 4, y + h);
+  ctx.lineTo(x + w + 4, y + h + 4);
+  ctx.lineTo(x - 4, y + h + 4);
+  ctx.lineTo(x - 4, y + h);
+  ctx.closePath();
+  if (fill) ctx.fill();
+  if (strokeOnly) ctx.stroke();
+}
+function drawSpikes(x, y, w, h, isLava) {
+  const n = Math.max(2, Math.round(w / 12));
+  const segW = w / n;
+  ctx.fillStyle = isLava ? THEME.danger : THEME.dangerDark;
+  for (let i = 0; i < n; i++) {
+    const sx = x + i * segW;
+    ctx.beginPath();
+    ctx.moveTo(sx, y + h); ctx.lineTo(sx + segW/2, y); ctx.lineTo(sx + segW, y + h);
+    ctx.closePath(); ctx.fill();
+  }
+  if (isLava) { ctx.fillStyle = THEME.danger; ctx.fillRect(x, y + h - 4, w, 4); }
+}
+function drawSaw(cx, cy, r, rot) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(rot);
+  ctx.fillStyle = THEME.danger;
+  const teeth = 10;
+  ctx.beginPath();
+  for (let i = 0; i < teeth * 2; i++) {
+    const a = (i / (teeth * 2)) * Math.PI * 2;
+    const rr = i % 2 === 0 ? r : r * 0.68;
+    const x = Math.cos(a) * rr, y = Math.sin(a) * rr;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = THEME.dangerDark;
+  ctx.beginPath(); ctx.arc(0, 0, r * 0.42, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+function drawProjectile(h) {
+  ctx.save();
+  ctx.translate(h.x, h.y);
+  ctx.beginPath(); ctx.arc(0, 0, h.r + 6, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255,80,80,0.25)'; ctx.fill();
+  ctx.rotate(h.spin);
+  ctx.fillStyle = THEME.danger;
+  const teeth = 8;
+  ctx.beginPath();
+  for (let i = 0; i < teeth * 2; i++) {
+    const a = (i / (teeth * 2)) * Math.PI * 2;
+    const rr = i % 2 === 0 ? h.r : h.r * 0.62;
+    const x = Math.cos(a) * rr, y = Math.sin(a) * rr;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#ffdd66';
+  ctx.beginPath(); ctx.arc(0, 0, h.r * 0.3, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+function drawPortal(x, y, w, h) {
+  const rim = 5;
+  ctx.fillStyle = THEME.portalRim;
+  ctx.beginPath();
+  ctx.moveTo(x, y + h); ctx.lineTo(x, y + w/2);
+  ctx.arc(x + w/2, y + w/2, w/2, Math.PI, 0, false);
+  ctx.lineTo(x + w, y + h);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = THEME.portal;
+  ctx.beginPath();
+  const ix = x + rim, iw = w - rim*2, ir = iw/2;
+  ctx.moveTo(ix, y + h); ctx.lineTo(ix, y + rim + ir);
+  ctx.arc(ix + ir, y + rim + ir, ir, Math.PI, 0, false);
+  ctx.lineTo(ix + iw, y + h);
+  ctx.closePath(); ctx.fill();
+}
+function drawKey(k) {
+  const bob = Math.sin(state.time * 3) * 4;
+  ctx.fillStyle = THEME.key;
+  ctx.beginPath(); ctx.arc(k.x + k.w/2, k.y + bob + 10, 8, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = THEME.keyGlow;
+  ctx.fillRect(k.x + k.w/2 - 2, k.y + bob + 18, 4, 14);
+  ctx.fillRect(k.x + k.w/2 + 2, k.y + bob + 24, 6, 3);
+  ctx.fillRect(k.x + k.w/2 + 2, k.y + bob + 30, 6, 3);
+  ctx.strokeStyle = THEME.key; ctx.lineWidth = 2;
+  ctx.globalAlpha = 0.4 + Math.sin(state.time * 5) * 0.2;
+  ctx.beginPath(); ctx.arc(k.x + k.w/2, k.y + bob + 15, 18, 0, Math.PI * 2); ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+function drawBoss(b) {
+  ctx.fillStyle = b.hitFlash > 0 ? '#fff' : '#8a0808';
+  ctx.fillRect(b.x, b.y, b.w, b.h);
+  ctx.fillStyle = '#ffdd66';
+  ctx.fillRect(b.x + 20, b.y + 25, 16, 12);
+  ctx.fillRect(b.x + b.w - 36, b.y + 25, 16, 12);
+  ctx.fillStyle = '#000';
+  ctx.fillRect(b.x + 24, b.y + 29, 6, 6);
+  ctx.fillRect(b.x + b.w - 32, b.y + 29, 6, 6);
+  ctx.fillStyle = '#000';
+  ctx.fillRect(b.x + 25, b.y + 60, b.w - 50, 8);
+  ctx.fillStyle = '#3a0404';
+  ctx.beginPath(); ctx.moveTo(b.x + 10, b.y); ctx.lineTo(b.x + 30, b.y - 30); ctx.lineTo(b.x + 40, b.y); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(b.x + b.w - 10, b.y); ctx.lineTo(b.x + b.w - 30, b.y - 30); ctx.lineTo(b.x + b.w - 40, b.y); ctx.closePath(); ctx.fill();
+  const bw = 300, bx = WORLD_W/2 - bw/2, by = 80;
+  ctx.fillStyle = '#000'; ctx.fillRect(bx, by, bw, 24);
+  ctx.fillStyle = '#c41818'; ctx.fillRect(bx + 2, by + 2, (bw - 4) * (b.hp / b.maxHp), 20);
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 16px "Courier New", monospace';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(`BOSS HP ${b.hp}/${b.maxHp}`, WORLD_W/2, by + 12);
+}
+function drawPlayer(x, y, p) {
+  ctx.fillStyle = THEME.player;
+  ctx.fillRect(x + 2, y, 16, 4);
+  ctx.fillRect(x, y + 4, 20, 3);
+  ctx.fillRect(x + 4, y + 7, 12, 7);
+  ctx.fillStyle = THEME.playerAccent;
+  ctx.fillRect(x + 6, y + 9, 2, 2);
+  ctx.fillRect(x + 12, y + 9, 2, 2);
+  ctx.fillStyle = THEME.player;
+  ctx.fillRect(x + 5, y + 14, 10, 8);
+  const moving = p.onGround && Math.abs(p.vx) > 10;
+  const airborne = !p.onGround;
+  let lOff = 0, rOff = 0;
+  if (moving) { const swing = Math.round(Math.sin(p.animTime) * 2); lOff = swing; rOff = -swing; }
+  else if (airborne) { lOff = -1; rOff = 1; }
+  ctx.fillRect(x + 5, y + 22 + lOff, 4, 6 - Math.abs(lOff));
+  ctx.fillRect(x + 11, y + 22 + rOff, 4, 6 - Math.abs(rOff));
+}
+function drawRemotePlayer(rp) {
+  ctx.save();
+  ctx.globalAlpha = 0.85;
+  const x = rp.x, y = rp.y;
+  ctx.fillStyle = '#40ff80';
+  ctx.fillRect(x + 2, y, 16, 4);
+  ctx.fillRect(x, y + 4, 20, 3);
+  ctx.fillRect(x + 4, y + 7, 12, 7);
+  ctx.fillStyle = '#000';
+  ctx.fillRect(x + 6, y + 9, 2, 2);
+  ctx.fillRect(x + 12, y + 9, 2, 2);
+  ctx.fillStyle = '#40ff80';
+  ctx.fillRect(x + 5, y + 14, 10, 8);
+  ctx.fillRect(x + 5, y + 22, 4, 6);
+  ctx.fillRect(x + 11, y + 22, 4, 6);
+  ctx.restore();
+}
+
+// ============================================================
+// LOOP
+// ============================================================
+let lastTime = performance.now();
+function loop(now) {
+  const dt = Math.min((now - lastTime) / 1000, 0.05);
+  lastTime = now;
+  update(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+
+resize();
+showMenu();
+checkURLForCustom();
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
